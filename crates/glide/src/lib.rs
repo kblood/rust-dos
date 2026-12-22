@@ -84,8 +84,8 @@ pub trait Card {
     fn holes(&mut self, on: bool);
     /// Fog of this colour, as dense as the table says at the distances [`fog_w`]; or none.
     fn fog(&mut self, fog: Option<([u8; 3], &[u8; 64])>);
-    /// Fog of this colour, as dense at each corner as its `a` says. What is mixed by opacity cannot have it.
-    fn fog_by_corner(&mut self, colour: [u8; 3]);
+    /// What follows is painted in the corners' colours alone; the texture chosen last only gives its opacity. Until the next `texture`.
+    fn veil(&mut self);
     fn clear(&mut self, colour: [u8; 3]);
     /// A flat, convex polygon inside the picture, in either direction.
     fn polygon(&mut self, corners: &[Vertex]);

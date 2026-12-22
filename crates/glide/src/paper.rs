@@ -17,8 +17,8 @@ pub struct Paper {
     blend: bool,
     hides: bool,
     holes: bool,
-    /// Fog by the corners.
-    corners: Option<[u8; 3]>,
+    /// The corners' colours alone.
+    veil: bool,
     /// As dense as fog gets by a table: 1 is as it should be, and a test can make it wrong.
     pub fog_strength: f32,
     fog: Option<([u8; 3], [u8; 64])>,
@@ -45,7 +45,7 @@ impl Paper {
             blend: false,
             hides: true,
             holes: false,
-            corners: None,
+            veil: false,
             fog_strength: 1.0,
             fog: None,
             polygons: 0,
@@ -100,6 +100,7 @@ impl Card for Paper {
     }
     fn texture(&mut self, texture: Option<&Texture>) {
         self.texture = texture.copied();
+        self.veil = false;
     }
     fn depth(&mut self, on: bool) {
         self.depth = on;
@@ -114,13 +115,11 @@ impl Card for Paper {
     fn holes(&mut self, on: bool) {
         self.holes = on;
     }
-    fn fog_by_corner(&mut self, colour: [u8; 3]) {
-        self.fog = None;
-        self.corners = Some(colour);
+    fn veil(&mut self) {
+        self.veil = true;
     }
     fn fog(&mut self, fog: Option<([u8; 3], &[u8; 64])>) {
         self.fog = fog.map(|(c, t)| (c, *t));
-        self.corners = None;
     }
     fn clear(&mut self, colour: [u8; 3]) {
         self.pixels.fill(colour.map(|c| c as f32));
@@ -198,7 +197,7 @@ impl Paper {
             let across = ((ds.0 - s * dw.0) * deep).hypot((dt.0 - t * dw.0) * deep);
             let down = ((ds.1 - s * dw.1) * deep).hypot((dt.1 - t * dw.1) * deep);
             let texel = self.texel(&texture, s, t, across.max(down) * texture.large as f32 / 256.0);
-            for (c, t) in colour.iter_mut().zip(texel) {
+            for (c, t) in colour.iter_mut().zip(texel).take(if self.veil { 0 } else { 3 }) {
                 *c *= t;
             }
             if self.holes && texel[3] < 0.5 {
@@ -210,11 +209,6 @@ impl Paper {
             self.depths[at] = deep.floor();
         }
         self.painted += 1;
-        if let Some(fog) = self.corners {
-            for (c, fog) in colour.iter_mut().zip(fog) {
-                *c += (fog as f32 - *c) * own;
-            }
-        }
         if let Some((fog, table)) = &self.fog {
             let w = (deep * 16.0) as u32;
             let i = (0..63).rev().find(|&i| fog_w(i) <= w).unwrap_or(0);

@@ -44,6 +44,8 @@ fn looks_like_the_software_renderer() {
 #[test]
 fn a_card_with_a_wrong_table_gets_fog_by_corners() {
     draw(0.4, FogBy::Corner);
+    // Fog that does nothing at all.
+    draw(0.0, FogBy::Corner);
 }
 #[test]
 fn little_memory_makes_textures_smaller() {

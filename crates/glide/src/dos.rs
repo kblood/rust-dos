@@ -242,9 +242,8 @@ impl Card for Glide {
         }
         self.call(F::FogMode, &[if fog.is_some() { 2 } else { 0 }]);
     }
-    fn fog_by_corner(&mut self, c: [u8; 3]) {
-        self.call(F::FogColour, &[colour(c)]);
-        self.call(F::FogMode, &[1]);
+    fn veil(&mut self) {
+        self.call(F::ColourCombine, &[1, 0, 0, 2, 0]);
     }
     fn clear(&mut self, c: [u8; 3]) {
         // The depth is only cleared while it can be written.

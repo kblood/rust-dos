@@ -13,7 +13,8 @@ const W: u32 = 16;
 pub enum FogBy {
     /// The card looks each pixel's distance up in a table.
     Table,
-    /// Its density is worked out at each corner and grows evenly in between.
+    /// The card's fog is not used at all: the corners of what is plain get colours with the fog in them, and what has a texture gets
+    /// a veil of fog laid over it. Every card can do that.
     Corner,
 }
 
@@ -32,6 +33,8 @@ struct Told {
     depth: bool,
     hides: bool,
     fog: bool,
+    /// The corners' colours alone, though there is a texture for the holes.
+    veil: bool,
 }
 
 pub struct Glide<C> {
@@ -132,9 +135,13 @@ impl<C: Card> Glide<C> {
     fn tell(&mut self, new: Told) {
         let old = self.told;
         let differs = |get: fn(&Told) -> u32| old.as_ref().map(get) != Some(get(&new));
-        if differs(|t| t.texture) {
+        // Choosing a texture brings its colours back.
+        if differs(|t| t.texture) || differs(|t| t.veil as u32) {
             let texture = self.cloths.get(&new.texture).and_then(|c| c.at);
             self.card.texture(texture.as_ref());
+            if new.veil {
+                self.card.veil();
+            }
         }
         if differs(|t| t.holes as u32) {
             self.card.holes(new.holes);
@@ -149,9 +156,8 @@ impl<C: Card> Glide<C> {
             }
         }
         if differs(|t| t.fog as u32) {
-            match (new.fog, &self.haze, self.fog_by) {
-                (true, Some(h), Some(FogBy::Corner)) => self.card.fog_by_corner(h.colour),
-                (true, Some(h), _) => {
+            match &self.haze {
+                Some(h) if new.fog => {
                     let (from, to) = ends(h);
                     self.card.fog(Some((h.colour, &fog_table(from, to))));
                 }
@@ -319,7 +325,7 @@ impl<C: Card> Fill for Glide<C> {
         if self.cloths.get(&id).is_none_or(|c| c.at.is_none()) {
             return;
         }
-        self.tell(Told { texture: id, holes: false, mixed: true, depth: false, hides: false, fog: false });
+        self.tell(Told { texture: id, holes: false, mixed: true, ..Default::default() });
         let (width, height) = self.size();
         let (w, h) = ((width - x).min(64), (height - y).min(64));
         if w <= 0 || h <= 0 {
@@ -375,35 +381,52 @@ impl<C: Card> Glide<C> {
         };
         let mixed = style.cover < 255;
         let by_corner = self.haze.filter(|_| style.fog && self.fog_by == Some(FogBy::Corner));
-        self.tell(Told { texture, holes, mixed, depth: true, hides: !mixed, fog: style.fog && self.haze.is_some() && !(mixed && by_corner.is_some()) });
-        let [r, g, b] = style.colour.map(|c| light((c as u32 * style.light as u32 + 127) / 255));
+        let mut dense = [0; 20];
+        if let Some(h) = &by_corner {
+            for (d, p) in dense.iter_mut().zip(corners) {
+                *d = Self::dense(h, self.away(p.near));
+            }
+        }
+        let dense = &dense[..corners.len()];
+        // Nothing is seen of a texture where the fog is full.
+        let texture = if !holes && !mixed && dense.iter().all(|&d| d == 255) { 0 } else { texture };
+        let first = Told { texture, holes, mixed, depth: true, hides: !mixed, fog: style.fog && by_corner.is_none() && self.haze.is_some(), veil: false };
+        self.tell(first);
+        let own = style.colour.map(|c| (c as i32 * style.light as i32 + 127) / 255);
+        let fog = by_corner.map_or([0; 3], |h| h.colour.map(|c| c as i32));
         // Whole repeats make no difference, and small numbers are more exact.
         let whole = corners[0].uv.map(|v| v & !0xFFFF);
         let mut all = [Vertex::default(); 20];
-        for (v, p) in all.iter_mut().zip(corners) {
+        for ((v, p), &dense) in all.iter_mut().zip(corners).zip(dense) {
             let oow = p.near as i64 * self.one >> 30;
             let over = |uv: i32, whole: i32| float_long((uv - whole) as i64 * oow, 40).to_bits();
             let unit = [over(p.uv[0], whole[0]), over(p.uv[1], whole[1]), float_long(oow, 32).to_bits()];
-            let a = match &by_corner {
-                Some(h) => {
-                    let dense = Self::dense(h, self.away(p.near));
-                    // What is see-through fades away instead.
-                    if mixed { style.cover as i32 * (255 - dense) / 255 } else { dense }
-                }
-                None => style.cover as i32,
-            };
+            // See-through textures fade away in fog.
+            let a = if mixed && texture > 0 { style.cover as i32 * (255 - dense) / 255 } else { style.cover as i32 };
+            let in_fog = |i: usize| light((own[i] + if texture > 0 { 0 } else { (fog[i] - own[i]) * dense / 255 }) as u32);
             *v = Vertex {
                 x: float(p.x, 4).to_bits(),
                 y: float(p.y, 4).to_bits(),
                 z: 0,
-                r,
-                g,
-                b,
+                r: in_fog(0),
+                g: in_fog(1),
+                b: in_fog(2),
                 ooz: float_long(p.near as i64 * 65535, 30).to_bits(),
                 a: light(a as u32),
                 oow: unit[2],
                 units: [unit; 2],
             };
+        }
+        self.polygons += 1;
+        self.card.polygon(&all[..corners.len()]);
+        if texture == 0 || mixed || dense.iter().all(|&d| d == 0) {
+            return;
+        }
+        // The veil, at the same depth. The texture only matters for its holes.
+        self.tell(Told { texture: if holes { texture } else { 0 }, mixed: true, depth: true, veil: holes, ..Default::default() });
+        for (v, &dense) in all.iter_mut().zip(dense) {
+            [v.r, v.g, v.b] = fog.map(|c| light(c as u32));
+            v.a = light(dense as u32);
         }
         self.polygons += 1;
         self.card.polygon(&all[..corners.len()]);
