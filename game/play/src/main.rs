@@ -67,7 +67,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    app.init_non_send::<draw::Shown>().add_systems(PostUpdate, gather::dress).add_systems(Last, (draw::draw, draw::report).chain());
+    app.init_non_send::<draw::Shown>().add_systems(PostUpdate, gather::dress).add_systems(Last, draw::draw);
     match app.run() {
         AppExit::Success => ExitCode::SUCCESS,
         AppExit::Error(code) => ExitCode::from(code.get()),

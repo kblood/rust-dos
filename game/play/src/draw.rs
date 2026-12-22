@@ -142,22 +142,21 @@ impl Shown {
     }
 }
 
-pub fn report(mut picture: ResMut<Picture>, mut shown: NonSendMut<Shown>, mut exit: MessageReader<AppExit>) {
-    if exit.read().next().is_none() {
-        return;
+/// When the program ends: whoever ends it, and in whatever order the last step runs.
+impl Drop for Picture {
+    fn drop(&mut self) {
+        #[cfg(target_os = "dos")]
+        if self.pictures > 0 {
+            dos::screen::text_mode();
+        }
+        let each = |d: Duration, n: u32| d.as_secs_f32() * 1000.0 / n.max(1) as f32;
+        let [rules, gathering, finding, drawing, copying] = self.spent;
+        let (steps, pictures) = (self.steps, self.pictures);
+        let sum = self.soft.pixels.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+        self.log.line(format!("steps={steps} pictures={pictures} movers={} memory_kb={:?}", self.movers, crate::memory()));
+        self.log.line(format!("step_rules_ms={:.1} longest_ms={}", each(rules, steps), self.longest.as_millis()));
+        let [gathering, finding, drawing, copying] = [gathering, finding, drawing, copying].map(|d| each(d, pictures));
+        self.log.line(format!("picture_gathering_ms={gathering:.1} finding_ms={finding:.1} drawing_ms={drawing:.1} copying_ms={copying:.1}"));
+        self.log.line(format!("last_picture={sum:016x}"));
     }
-    #[cfg(target_os = "dos")]
-    if shown.screen.take().is_some() {
-        dos::screen::text_mode();
-    }
-    shown.night = None;
-    let p = &mut *picture;
-    let each = |d: Duration, n: u32| d.as_secs_f32() * 1000.0 / n.max(1) as f32;
-    let sum = p.soft.pixels.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    let text = format!(
-        "steps={} pictures={} movers={} memory_kb={:?}\nstep_rules_ms={:.1} longest={}\npicture_gathering_ms={:.1} finding_ms={:.1} drawing_ms={:.1} copying_ms={:.1}\nlast_picture={sum:016x}",
-        p.steps, p.pictures, p.movers, crate::memory(), each(p.spent[0], p.steps), p.longest.as_millis(),
-        each(p.spent[1], p.pictures), each(p.spent[2], p.pictures), each(p.spent[3], p.pictures), each(p.spent[4], p.pictures),
-    );
-    p.log.line(text);
 }
