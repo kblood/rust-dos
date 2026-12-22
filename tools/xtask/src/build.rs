@@ -55,6 +55,11 @@ pub fn cargo(repo: &Path, tools: &Path, target: &str, words: &[&str]) -> Result<
     if std::env::var_os("CARGO_BUILD_JOBS").is_none() {
         c.env("CARGO_BUILD_JOBS", "4");
     }
+    // A C compiler found on the PC would make code for the PC. Without one, crates such as blake3 stay with Rust, and those that cannot say so.
+    let cc = format!("CC_{}", target.replace('-', "_"));
+    if std::env::var_os(&cc).is_none() {
+        c.env(&cc, "no-c-compiler-for-dos");
+    }
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut c, 0x4000); // below normal, and so are its children
     setup::done(&mut c)

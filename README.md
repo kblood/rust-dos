@@ -113,6 +113,8 @@ Worth knowing:
 
 - Text goes to stdout, and `STDERR=OUT` in the DOS environment sends stderr there too, because DOS cannot redirect it.
 - The stack is 1 MB. For another size: `-Clink-arg=--defsym=__stack_size=0x40000`. An overflow is caught and reported.
+- Only Rust is compiled. A crate that brings C code stops with `failed to find tool "no-c-compiler-for-dos"`; many have a feature for Rust alone. If you
+  have a C compiler that makes 32-bit ELF code for DOS, name it in `CC_i586_dos`.
 - On `i586-dos` an `f32` in an FPU register keeps more digits than one in memory, so results can differ from a PC in the last bit.
 
 ## What is proved
