@@ -244,3 +244,22 @@ pub mod os {
 ====
     // DOS: a 486 may lack CPUID, which would be a fault, and no DPMI host switches SSE on.
     if cfg!(any(target_env = "sgx", target_os = "dos")) {
+@@ sysroot/Cargo.toml
+test = { path = "../test", public = true }
+====
+test = { path = "../test", public = true }
+# The versions of the lock file beside this. cargo does not read that one when the game brings its own with
+# `resolver.lockfile-path`, and a newer hashbrown does not compile here.
+addr2line = { version = "=0.27.1", default-features = false }
+adler2 = { version = "=2.0.1", default-features = false }
+cfg-if = { version = "=1.0.4", default-features = false }
+foldhash = { version = "=0.2.0", default-features = false }
+getopts = { version = "=0.2.24", default-features = false }
+gimli = { version = "=0.34.0", default-features = false }
+hashbrown = { version = "=0.17.1", default-features = false }
+libc = { version = "=0.2.189", default-features = false }
+memchr = { version = "=2.8.3", default-features = false }
+miniz_oxide = { version = "=0.9.1", default-features = false }
+object = { version = "=0.39.1", default-features = false }
+rustc-demangle = { version = "=0.1.28", default-features = false }
+rustc-literal-escaper = { version = "=0.0.8", default-features = false }

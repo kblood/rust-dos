@@ -32,7 +32,7 @@ fn read(manifest: &Path) -> Result<Game, String> {
     Ok(Game { exe: short(exe.as_deref().unwrap_or(&package)), package })
 }
 
-/// The lock file of the game's workspace. It belongs to the PC's build, so ours leaves it as it was.
+/// The lock file of the game's workspace. It belongs to the PC's build and is only read here: other builds may be using it.
 fn lock(tools: &Path, manifest: &str) -> Result<PathBuf, String> {
     let o = setup::rust(tools, "cargo")
         .args(["locate-project", "--workspace", "--message-format", "plain", "--manifest-path", manifest])
@@ -59,10 +59,14 @@ pub fn build(repo: &Path, tools: &Path, folder: &Path, out: &Path, cpu: &str) ->
     let game = read(&manifest)?;
     let manifest = build::slashes(&manifest);
     let lock = lock(tools, &manifest)?;
-    let before = std::fs::read_to_string(&lock).ok();
-    if let Some(text) = &before {
-        std::fs::write(&lock, without_machine(text)).map_err(|e| err(&lock, e))?;
+    // Our own copy. cargo insists on the name.
+    let ours = tools.join("lock").join(format!("{}-{cpu}", game.package)).join("Cargo.lock");
+    std::fs::create_dir_all(ours.parent().unwrap()).map_err(|e| err(&ours, e))?;
+    match std::fs::read_to_string(&lock) {
+        Ok(text) => std::fs::write(&ours, without_machine(&text)).map_err(|e| err(&ours, e))?,
+        Err(_) => _ = std::fs::remove_file(&ours),
     }
+    let ours = format!("resolver.lockfile-path=\"{}\"", build::slashes(&ours));
     let machine = format!("patch.crates-io.retro-machine.path=\"{}/crates/retro-dos\"", build::slashes(repo));
     // cargo does not see a change of the linker script.
     let elf = tools.join(format!("target-{0}/{0}/release/{1}.elf", target.name, game.package));
@@ -70,11 +74,7 @@ pub fn build(repo: &Path, tools: &Path, folder: &Path, out: &Path, cpu: &str) ->
     if time(&elf) < time(&repo.join("targets/dos.ld")) {
         _ = std::fs::remove_file(&elf);
     }
-    let built = build::cargo(repo, tools, target.name, &["--manifest-path", &manifest, "-p", &game.package, "--config", &machine]);
-    if let Some(before) = before {
-        std::fs::write(&lock, before).map_err(|e| err(&lock, e))?;
-    }
-    built?;
+    build::cargo(repo, tools, target.name, &["--manifest-path", &manifest, "-p", &game.package, "--config", &machine, "--config", &ours])?;
 
     std::fs::create_dir_all(out).map_err(|e| err(out, e))?;
     let exe = out.join(&game.exe).with_extension("EXE");
