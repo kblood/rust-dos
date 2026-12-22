@@ -59,7 +59,7 @@ the stub starts the program and is not linked with it. The notice is in [`dist/C
 | B. DJGPP: Rust objects linked with its gcc and C library | **Not tried**, because A worked without it. It costs a cross compiler on every machine, and LLVM writes ELF or Windows COFF while DJGPP wants its own COFF. The C library is free to use in closed programs; gcc itself stays outside the program |
 | C. Win32 program under HX | **Tried, fails.** A normal Rust 1.99.0 console program (`i686-pc-windows-msvc`, C runtime inside) stops before `main`: `DPMILD32: api-ms-win-core-synch-l1-2-0.dll: cannot load PE file`, exit code 254. std asks for a Windows 8 library that HX lacks |
 | C2. The same with rust9x | **Not tried.** Its std asks for older calls only, so it may get further. It would tie us to another person's fork of the compiler and to HX's imitation of Windows |
-| D. Rust to C, then DJGPP or Open Watcom | **Rejected without a trial.** The compiler back end is not released, and it adds a second compiler and a second set of bugs |
+| D. Rust to C, then DJGPP or Open Watcom | **Not needed.** cilly is not released in a usable form. Our sister project for the Amiga has its own translator from LLVM's intermediate code to C (`ir2c`), because LLVM is weak on that processor. LLVM makes good x86 code by itself. `ir2c` stays the reserve if this route ever hits a wall |
 | E. DOS/32A with a Watcom LE program | **Not tried**, same result as A with a more difficult file format |
 
 The Amiga research came to a different lesson: ports that lasted gave std a small C library and used its Unix layer. DOS is

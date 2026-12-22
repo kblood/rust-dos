@@ -64,13 +64,35 @@ The Amiga study (`amiga/` in OpenCityBevy) already has a neutral renderer. DOS u
 | `gl`, the trait `Gl` with eight calls: `texture`, `vertices`, `begin`, `depth`, `skin`, `model`, `quads`, `end` | hands the same city to a 3D card | a Glide back end would implement this trait. Not written |
 
 `CITY.EXE` proves the first two: the unchanged Amiga renderer and city file, while Bevy moves 672 cars and people as entities.
-Its integers-only arithmetic, made for the Amiga, also suits a 486SX and ao486, which have no FPU.
+The Amiga side is turning this renderer into a core that writes to a plain 8- or 16-bit pixel buffer, meant for both machines; DOS should
+move to that when it is ready, and keep only the few lines that copy the buffer to the card.
+
+The renderer's integers-only arithmetic, made for the Amiga, also suits a 486SX and ao486, which have no FPU.
 
 ![Street level at 640x480](pictures/city.png)
 
 ## What a frame costs
 
-@COST@
+Counted in millions of instructions per frame, `i586-dos`, with DOSBox-X at 50 million instructions a second. QEMU at 125
+million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.30 million).
+
+| `CITY`, view | Bevy and rules | Finding what is seen | Drawing | Copying | Total |
+|---|---|---|---|---|---|
+| 320x200, 1 (street) | 0.14 | 0.36 | 6.33 | 0.04 | **6.9** |
+| 320x200, 2 (crossing) | 0.14 | 0.25 | 3.06 | 0.04 | **3.5** |
+| 320x200, 3 (towers) | 0.14 | 0.31 | 5.52 | 0.04 | **6.0** |
+| 320x200, 4 (roofs) | 0.14 | 0.42 | 9.80 | 0.05 | **10.4** |
+| 640x480, 1 | 0.13 | 0.36 | 12.93 | 0.11 | **13.5** |
+| 640x480, 3 | 0.13 | 0.31 | 13.52 | 0.11 | **14.1** |
+
+- **Bevy is cheap**: 0.14 million instructions for its schedules, input, and moving 672 entities. That is 2 % of the frame. Our real
+  game has far more systems, so its share will grow; that was not measured here.
+- **Four times the pixels cost only twice as much.** The cost follows corners and textured pixels. Fitted by hand to these views:
+  about 290 instructions for each perspective division with what surrounds it, and 36 for each textured pixel. Both look
+  high, and good inner loops of the time needed about 10 per pixel. So there is room, in the renderer shared with the Amiga.
+  Where exactly the instructions go was not found out.
+- Copying counts a string instruction as one per word. On a real machine the bus decides: an ISA card takes about 10 to 20 ms for
+  320x200, a PCI card 1 to 2 ms (estimates).
 
 ## Graphics choices
 
@@ -85,7 +107,25 @@ Its integers-only arithmetic, made for the Amiga, also suits a 486SX and ao486, 
 
 ## Which machine is enough
 
-@MACHINES@
+Frames a second for the street view of `CITY`, from the counts above. **All estimates, except the two rows marked measured.** They
+assume 0.5 instructions per clock for a 486, 0.8 for a Pentium and 1.1 for a Pentium II, and can be wrong by a factor of two.
+
+| Machine | 320x200 | 640x480 | What to expect |
+|---|---|---|---|
+| 386DX-40 | below 1 | - | runs the self-test and text programs; not this |
+| ao486 at 90 MHz, about a 486SX-33 | 2 | 1 | a slide show; good for testing, and for a game made for it |
+| 486DX2-66 | 5 | 2 | a slide show |
+| 486DX4-100 or 5x86-133 | 7 to 10 | 4 to 5 | nearly playable at 320x200 after tuning the renderer |
+| Pentium 100 | 12 | 6 | playable at 320x200, just |
+| Pentium 200 MMX | 23 | 12 | **playable at 320x200** |
+| Pentium 200 with a Voodoo | - | 30 or more | the card draws; the processor finds what is seen and places corners, about 1 to 2 million instructions |
+| Pentium II 400 | 60 | 30 | **good in software**, with room for the real rules |
+| Pentium II with a Voodoo 2 or 3 | - | 60 | the best target of the time |
+| Pentium III, Athlon or later, running DOS | 60 or more | 60 or more | no limit from drawing. Needs a card with VESA in its BIOS; machines with only UEFI cannot start DOS |
+| DOSBox-X on this PC, busy with other work | 24 (**measured**) | 18 (**measured**, view 2) | playable; the easiest way for others to see it |
+
+Memory: `CITY` ran in an emulated machine with 4 MB, the self-test too, `HELLO` with 2 MB (measured). Below that need, CWSDPMI
+swaps to disk. The full game needs far more: its program file alone is 27 MB.
 
 ## Without an FPU: 386, 486SX, ao486
 

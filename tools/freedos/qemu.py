@@ -1,5 +1,6 @@
 # FreeDOS 1.4 under QEMU without a window: qemu.py <run folder> <cpu> <MB> <seconds> <DOS command>...
 # The processor carries out 125 million instructions per emulated second, whatever the PC is doing.
+# Programs that sleep or wait need QEMU_RATE=shift=auto.
 # The folder <run folder>/c becomes drive C (raw image), output comes over COM1.
 import sys, subprocess, os, time
 T=os.environ["RUST_DOS_TOOLS"]  # with emu/qemu and emu/fd14f (FreeDOS 1.4 FloppyEdition) unpacked; see docs/RESEARCH.md
@@ -21,7 +22,7 @@ subprocess.run([sys.executable,"-I",F,run+"/a1.img","put","FDAUTO.BAT",run+"/a.b
 out=run+"/serial.txt"
 if os.path.exists(out): os.remove(out)
 p=subprocess.Popen([T+"/emu/qemu/qemu-system-i386.exe","-display","none","-audio","none","-monitor","stdio","-m",mb,"-cpu",cpu,"-accel","tcg","-no-reboot",
- "-drive",f"file={run}/a.img,if=floppy,format=raw","-drive",f"file={run}/c.img,if=ide,format=raw","-boot","a","-nic","none","-icount","shift=3,sleep=off","-serial","file:"+out,"-rtc","base=localtime"],
+ "-drive",f"file={run}/a.img,if=floppy,format=raw","-drive",f"file={run}/c.img,if=ide,format=raw","-boot","a","-nic","none","-icount",os.environ.get("QEMU_RATE","shift=3,sleep=off"),"-serial","file:"+out,"-rtc","base=localtime"],
  creationflags=0x08000000|0x4000,cwd=run,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL)
 t=time.time()
 try: p.wait(float(limit)); how="powered off"
