@@ -3,7 +3,11 @@
 Compiles Rust 1.99.0, **with its standard library**, to 32-bit programs for MS-DOS and compatible systems. Each program is
 one `.EXE` with everything inside. Nothing of C, DJGPP or the GPL is linked in.
 
-**To make a 3D game with Bevy for DOS**, take the repository `bevy-retro` too, put it beside this one, and follow its `docs/START.md`:
+**This is young and unofficial.** It is a hobby project, part of neither Rust nor Bevy and not endorsed by either. Parts of the code and the
+texts were written with the help of AI. What has been tried and what has not stands [below](#what-is-proved).
+
+**To make a 3D game with Bevy for DOS**, take the repository [bevy-retro](https://github.com/kblood/bevy-retro) too, put it beside this one, and
+follow its [docs/START.md](https://github.com/kblood/bevy-retro/blob/main/docs/START.md):
 one source for DOS, the Amiga and the PC, built with `retro build dos`. This repository holds what is DOS about that: the compiler's
 target, std, the screen, keyboard, mouse, joystick, sound and 3D card, and the build tool.
 
@@ -24,7 +28,7 @@ Needed: [rustup](https://rustup.rs), a C linker for the host (on Windows the Vis
 about 5 GB of disk, and an internet connection the first time.
 
 ```
-git clone <this repository>
+git clone https://github.com/kblood/rust-dos
 cd rust-dos
 cargo xtask all
 ```
@@ -111,6 +115,24 @@ Worth knowing:
 - The stack is 1 MB. For another size: `-Clink-arg=--defsym=__stack_size=0x40000`. An overflow is caught and reported.
 - On `i586-dos` an `f32` in an FPU register keeps more digits than one in memory, so results can differ from a PC in the last bit.
 
+## What is proved
+
+- The self-test (87 checks of std, floats, files, clock, memory and video) and all example programs pass in DOSBox-X, and they ran on the 486 cores of
+  the MiSTer. The self-test passes whole on TetriumDX; on z486 one check of the FPU fails, as [docs/MISTER.md](docs/MISTER.md) explains.
+- [Skiff](https://github.com/kblood/bevy-retro/tree/main/games/skiff), a small 3D game with Bevy, runs there with 10 pictures a second at 320x200
+  on TetriumDX and 8.7 on z486.
+- Keyboard and mouse work in an emulator with FreeDOS.
+
+Not proved, so expect surprises:
+
+- **Sound**: the notes are sent to the sound hardware, but nobody has listened to them yet.
+- **Real old machines**: no real 386, 486 or Pentium has run any of it, only cores of an FPGA and emulators.
+- **Joysticks**, and mice on such a machine.
+- **Building on Linux or macOS**: only Windows has been tried.
+- **Drawing with a Glide 2.x card**: this part is new and little tried.
+
+This repository holds source only: no finished `.EXE` and no disk images.
+
 ## How it works
 
 1. `targets/*.json` describe DOS to the compiler: 32-bit x86, one thread, no operating system below.
@@ -126,5 +148,8 @@ Our code: MIT or Apache-2.0, as you like. `std-overlay/` changes files of the Ru
 
 Every program contains [CWSDPMI](https://sandmann.dotster.com/cwsdpmi/) release 7 by Charles W Sandmann, unmodified. That may
 be sold and passed on, if users are told that they can get its source and updates, and where. `dist/CWSDPMI.TXT` says so: keep it
-with the programs. DOSBox-X is GPL; it only tests the programs and is never shipped. The disk image `dist/rust-dos.vhd` also
-holds four unchanged files of FreeDOS (GPL), beside our programs and not linked to them: see docs/MISTER.md before passing it on.
+with the programs. DOSBox-X is GPL; it only tests the programs and is never shipped.
+
+**A disk that starts by itself**, `dist/rust-dos.vhd` or one made with `retro build dos --disk`, also holds four unchanged files of FreeDOS, and a
+game's disk the mouse driver CuteMouse. They are under the GPL. They stand beside our programs and are not linked to them, but whoever passes such
+a disk on has to offer their source code too. `FREEDOS.TXT` on the disk says where it is.

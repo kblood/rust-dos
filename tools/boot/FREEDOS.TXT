@@ -4,6 +4,8 @@ mouse driver CuteMouse 2.1 from the same FreeDOS. They are under the GNU General
 Public License, version 2 or later. They stand beside the other programs on
 this disk and are no part of them.
 
+Whoever passes this disk on has to offer the source code of these files too.
+
 Programs and source code:  https://www.freedos.org/download/
 The kernel's source code:  https://github.com/FDOS/kernel
 

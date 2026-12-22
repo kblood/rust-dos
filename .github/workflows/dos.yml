@@ -1,0 +1,39 @@
+# The tools of the host, and the self-test compiled for DOS with its own std and run in DOSBox-X without a window. Games with Bevy take too
+# long for every push.
+name: DOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal && rustup default 1.99.0
+      - name: Tests of the tools
+        run: cargo test --release --locked --manifest-path tools/xtask/Cargo.toml
+      - name: Rust, the DPMI host and the emulator, checksums verified
+        run: cargo xtask setup
+      - name: The self-test for DOS
+        run: |
+          cargo xtask cargo i586-dos --manifest-path examples/Cargo.toml -p selftest
+          cargo xtask pack .tools/target-i586-dos/i586-dos/release/selftest.elf SELFTEST.EXE
+          cargo xtask run SELFTEST.EXE | tee selftest.txt
+          grep -F "[exit code Some(0)," selftest.txt
