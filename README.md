@@ -121,8 +121,8 @@ Worth knowing:
 
 - The self-test (87 checks of std, floats, files, clock, memory and video) and all example programs pass in DOSBox-X, and they ran on the 486 cores of
   the MiSTer. The self-test passes whole on TetriumDX; on z486 one check of the FPU fails, as [docs/MISTER.md](docs/MISTER.md) explains.
-- [Skiff](https://github.com/kblood/bevy-retro/tree/main/games/skiff), a small 3D game with Bevy, runs there with 10 pictures a second at 320x200
-  on TetriumDX and 8.7 on z486.
+- [Skiff](https://github.com/kblood/bevy-retro/tree/main/games/skiff), a small 3D game with Bevy, runs there with 13.5 pictures a second at 320x200
+  on TetriumDX and 11 on z486.
 - Keyboard and mouse work in an emulator with FreeDOS.
 
 Not proved, so expect surprises:
