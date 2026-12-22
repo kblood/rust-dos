@@ -1,11 +1,15 @@
 //! Checks the Rust standard library on the machine it runs on. Prints one line per check and returns 0 only when all
-//! of them passed. `SELFTEST panic`, `fault`, `divide`, `overflow` and `exit N` show how a program ends.
+//! of them passed. `SELFTEST time [FILE]` also measures the machine. `SELFTEST panic`, `fault`, `divide`, `overflow` and `exit N` show how a program ends.
 #[cfg(target_os = "dos")]
 use dos_rt as _;
 
+#[cfg(target_os = "dos")]
+mod archive;
 mod files;
 mod language;
 mod numbers;
+#[cfg(target_os = "dos")]
+mod speed;
 mod system;
 
 pub struct Report {
@@ -48,7 +52,8 @@ fn main() {
         Some("args") => println!("{:?}", &args[1..]),
         _ => {}
     }
-    if !args.is_empty() {
+    let time = args.first().is_some_and(|a| a == "time");
+    if !args.is_empty() && !time {
         return;
     }
     let mut r = Report { passed: 0, failed: 0 };
@@ -57,6 +62,13 @@ fn main() {
     language::run(&mut r);
     system::run(&mut r);
     files::run(&mut r);
+    #[cfg(target_os = "dos")]
+    archive::run(&mut r);
+    #[cfg(target_os = "dos")]
+    if time {
+        let checks = (r.passed, r.failed, start.elapsed());
+        speed::run(&mut r, checks, args.get(1));
+    }
     println!("{} passed, {} failed, {} ms", r.passed, r.failed, start.elapsed().as_millis());
     std::process::exit(if r.failed == 0 { 0 } else { 1 });
 }

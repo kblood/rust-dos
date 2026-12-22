@@ -22,6 +22,11 @@ const DOSBOX_X: Download = Download {
     from: &["https://github.com/joncampbell123/dosbox-x/releases/download/dosbox-x-v2026.12.01/dosbox-x-vsbuild-win64-2026.12.01-portable.zip"],
     sha256: "631ec7d088e60695bedf567b02d586fc0d8217b6b144588a3992064200141ab6",
 };
+const FREEDOS: Download = Download {
+    name: "freedos14",
+    from: &["https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/FD14-FloppyEdition.zip"],
+    sha256: "45b1fa7c52dd996c3bfa5e352ffcd410781b952a6ad629f15a4c9ec4bbaefc5a",
+};
 
 /// `RUST_DOS_TOOLS`, else the path in `tools-dir.txt`, else `.tools` in the repository.
 pub fn tools_dir(repo: &Path) -> PathBuf {
@@ -34,6 +39,11 @@ pub fn tools_dir(repo: &Path) -> PathBuf {
 
 pub fn stub(tools: &Path) -> PathBuf {
     tools.join("emu/csdpmi7b/bin/CWSDSTUB.EXE")
+}
+/// The boot floppy of FreeDOS, fetched when first asked for.
+pub fn freedos(tools: &Path) -> Result<PathBuf, String> {
+    fetch(&FREEDOS, tools)?;
+    Ok(tools.join("emu/freedos14/144m/x86BOOT.img"))
 }
 /// The portable build on Windows; elsewhere whatever `dosbox-x` is on the path.
 pub fn dosbox(tools: &Path) -> PathBuf {
@@ -81,6 +91,11 @@ pub fn setup(repo: &Path, tools: &Path) -> Result<(), String> {
         println!("Rust {RUST}");
         done(rust(tools, "").args(["toolchain", "install", RUST, "--profile", "minimal", "--component", "rust-src", "--no-self-update"]))?;
     }
+    library_for_dos(repo, tools)
+}
+
+/// Brings our copy of std's sources up to date. Files that are right already stay untouched.
+pub fn library_for_dos(repo: &Path, tools: &Path) -> Result<(), String> {
     println!("std for DOS: {}", stdsrc::prepare(&repo.join("std-overlay"), &library(tools)?, tools)?.display());
     Ok(())
 }

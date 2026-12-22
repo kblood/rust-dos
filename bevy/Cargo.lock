@@ -195,10 +195,13 @@ name = "bevy-city"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "city-glide",
  "dos",
  "dos-bevy",
  "dos-rt",
+ "glide",
  "oc-amiga-render",
+ "pictures",
 ]
 
 [[package]]
@@ -902,6 +905,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "city-glide"
+version = "0.1.0"
+dependencies = [
+ "glide",
+ "oc-amiga-render",
+ "pictures",
+]
+
+[[package]]
 name = "concurrent-queue"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1318,6 +1330,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "glide"
+version = "0.1.0"
+dependencies = [
+ "dos-rt",
+]
+
+[[package]]
 name = "guillotiere"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1677,6 +1696,13 @@ name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
+
+[[package]]
+name = "pictures"
+version = "0.1.0"
+dependencies = [
+ "oc-amiga-render",
+]
 
 [[package]]
 name = "pin-project-lite"

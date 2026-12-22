@@ -8,6 +8,7 @@ publish.workspace = true
 # The same program also runs on a PC, where the expected checksums come from.
 [target.'cfg(target_os = "dos")'.dependencies]
 dos-rt.workspace = true
+dos.workspace = true
 
 [lints]
 workspace = true

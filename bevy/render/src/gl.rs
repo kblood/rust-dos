@@ -174,7 +174,12 @@ impl Scene {
             let map = if extra { s.shop } else { s.texture };
             if skin != WHITE || s.texture == NONE {
                 let scale = if skin == WHITE { (0, 0) } else { (city.textures[map as usize].u_scale, city.textures[map as usize].v_scale) };
-                let sides = [(WEST, (s.x0, s.z0), (s.x0, s.z1)), (EAST, (s.x1, s.z1), (s.x1, s.z0)), (NORTH, (s.x1, s.z0), (s.x0, s.z0)), (SOUTH, (s.x0, s.z1), (s.x1, s.z1))];
+                let sides = [
+                    (WEST, (s.x0, s.z0), (s.x0, s.z1)),
+                    (EAST, (s.x1, s.z1), (s.x1, s.z0)),
+                    (NORTH, (s.x1, s.z0), (s.x0, s.z0)),
+                    (SOUTH, (s.x0, s.z1), (s.x1, s.z1)),
+                ];
                 for (i, (bit, p, q)) in sides.into_iter().enumerate() {
                     if s.faces & bit == 0 {
                         continue;
@@ -208,7 +213,7 @@ impl Scene {
                 }
             }
         }
-        // Every model in every colour it is used in.
+        // Every model in every colour it is used in: `city.movers` must hold each pair once when the scene is made.
         let materials = look.rgb.len();
         let mut movers = vec![(0, 0); MODELS.len() * materials];
         for m in &city.movers {
@@ -223,7 +228,17 @@ impl Scene {
         let mut haze = [0; 3];
         haze.copy_from_slice(&look.palette[look.sky[0] as usize * 3..][..3]);
         let skins = b.skins.len() as u32;
-        Scene { ground, solid, movers, materials, haze, near: Vec::new(), skins, texture_bytes: skins * TEXTURE_BYTES as u32 * 2, vertices: b.all.len() as u32 }
+        Scene {
+            ground,
+            solid,
+            movers,
+            materials,
+            haze,
+            near: Vec::new(),
+            skins,
+            texture_bytes: skins * TEXTURE_BYTES as u32 * 2,
+            vertices: b.all.len() as u32,
+        }
     }
 
     /// One picture. The front half has already found the movers; chunks are found the same way.
@@ -260,7 +275,24 @@ impl Scene {
                 let (s, c) = (float_bits(sines.sin(m.yaw), 24), float_bits(sines.cos(m.yaw), 24));
                 let one = float_bits(1, 0);
                 // Right is (-cos, 0, sin), ahead is (sin, 0, cos).
-                gl.model(Some(&[c ^ SIGN, 0, s, 0, 0, one, 0, 0, s, 0, c, 0, float_bits(m.x, 16), 0, float_bits(m.z, 16), one]));
+                gl.model(Some(&[
+                    c ^ SIGN,
+                    0,
+                    s,
+                    0,
+                    0,
+                    one,
+                    0,
+                    0,
+                    s,
+                    0,
+                    c,
+                    0,
+                    float_bits(m.x, 16),
+                    float_bits(m.y, 16),
+                    float_bits(m.z, 16),
+                    one,
+                ]));
                 gl.quads(first, count);
             }
         }
@@ -274,7 +306,7 @@ const SIGN: u32 = 1 << 31;
 impl Chunk {
     fn seen(&self, view: &View) -> bool {
         let [x0, z0, x1, z1] = self.bounds;
-        view.reach(x0, z0, x1, z1) < self.far && view.sees(x0, z0, x1, z1, self.top)
+        view.reach(x0, z0, x1, z1) < view.detail.reach(self.far) && view.sees(x0, z0, x1, z1, self.top)
     }
 }
 

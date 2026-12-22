@@ -1,0 +1,10 @@
+# The same pictures on DOS and on a PC. `cargo test --manifest-path bevy/Cargo.toml -p pictures` draws them on the PC.
+[package]
+name = "pictures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+oc-amiga-render.workspace = true

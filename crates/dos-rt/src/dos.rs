@@ -169,7 +169,7 @@ pub fn file_time(handle: u16) -> Result<(u16, u16)> {
 
 /// What a directory holds about a file. The layout is part of the ABI with std.
 #[repr(C)]
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub size: u32,
     pub date: u16,
@@ -177,7 +177,15 @@ pub struct Entry {
     /// 0x01 read-only, 0x02 hidden, 0x04 system, 0x08 label, 0x10 directory, 0x20 archive.
     pub attributes: u8,
     pub name_len: u8,
-    pub name: [u8; 13],
+    pub name: [u8; NAME],
+}
+/// Longest name of one file. DOS needs 12; names in an [archive](crate::archive) may be longer.
+pub const NAME: usize = 100;
+
+impl Default for Entry {
+    fn default() -> Self {
+        Entry { size: 0, date: 0, time: 0, attributes: 0, name_len: 0, name: [0; NAME] }
+    }
 }
 
 /// A search in progress: DOS's 43-byte record, which has to be put back before "find next".

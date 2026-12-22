@@ -1,31 +1,37 @@
-# FreeDOS 1.4 under QEMU without a window: qemu.py <run folder> <cpu> <MB> <seconds> <DOS command>...
-# The processor carries out 125 million instructions per emulated second, whatever the PC is doing.
-# Programs that sleep or wait need QEMU_RATE=shift=auto.
-# The folder <run folder>/c becomes drive C (raw image), output comes over COM1.
-import sys, subprocess, os, time
-T=os.environ["RUST_DOS_TOOLS"]  # with emu/qemu and emu/fd14f (FreeDOS 1.4 FloppyEdition) unpacked; see docs/RESEARCH.md
-run,cpu,mb,limit=sys.argv[1:5]; cmds=sys.argv[5:]
-os.makedirs(run+"/c",exist_ok=True)
-HERE=os.path.dirname(os.path.abspath(__file__))
-X=HERE+"/../xtask/target/release/xtask.exe"
-ladder="".join(f"if errorlevel {n} set C={n}\r\n" for n in (0,1,2,3,5,7,101,134,254,255))
-bat="@echo off\r\nset STDERR=OUT\r\nC:\r\n"
-for c in cmds: bat+=f"set C=\r\n{c} > COM1\r\n{ladder}echo [{c}: exit code %C%] > COM1\r\n"
-bat+="\\FREEDOS\\BIN\\FDAPM.COM POWEROFF\r\nA:\\FREEDOS\\BIN\\FDAPM.COM POWEROFF\r\n"
-open(run+"/c/GO.BAT","wb").write(bat.encode())
-subprocess.run([X,"disk",run+"/c",run+"/c.img"],check=True,stdout=subprocess.DEVNULL)
-open(run+"/a.bat","wb").write(b"@echo off\r\necho start > COM1\r\nC:\\GO.BAT\r\n")
-open(run+"/cfg","wb").write(b"SWITCHES=/F\r\n!LASTDRIVE=Z\r\n!BUFFERS=20\r\n!FILES=40\r\nSHELL=\\FREEDOS\\BIN\\COMMAND.COM \\FREEDOS\\BIN /E:2048 /P=\\FDAUTO.BAT\r\n")
-F=HERE+"/fat12.py"
-subprocess.run([sys.executable,"-I",F,T+"/emu/fd14f/144m/x86BOOT.img","put","FDCONFIG.SYS",run+"/cfg",run+"/a1.img"],check=True)
-subprocess.run([sys.executable,"-I",F,run+"/a1.img","put","FDAUTO.BAT",run+"/a.bat",run+"/a.img"],check=True)
-out=run+"/serial.txt"
-if os.path.exists(out): os.remove(out)
-p=subprocess.Popen([T+"/emu/qemu/qemu-system-i386.exe","-display","none","-audio","none","-monitor","stdio","-m",mb,"-cpu",cpu,"-accel","tcg","-no-reboot",
- "-drive",f"file={run}/a.img,if=floppy,format=raw","-drive",f"file={run}/c.img,if=ide,format=raw","-boot","a","-nic","none","-icount",os.environ.get("QEMU_RATE","shift=3,sleep=off"),"-serial","file:"+out,"-rtc","base=localtime"],
- creationflags=0x08000000|0x4000,cwd=run,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL)
-t=time.time()
-try: p.wait(float(limit)); how="powered off"
+# Starts a disk image of `cargo xtask boot` in QEMU, without a window or sound, and brings back its folder OUT.
+#   qemu.py <image.vhd> <results folder> [cpu] [MB] [seconds]
+# For a command of your own, give `cargo xtask boot` your JOB.BAT, and a file POWEROFF.TXT so that QEMU ends by itself.
+# The image is not changed: the work is done on a copy. No speed in here is that of a real machine. To count instead of
+# time, set QEMU_RATE=shift=3,sleep=off: the processor then carries out 125 million instructions per emulated second,
+# whatever the PC is doing, but programs that sleep or wait hang. RUST_DOS_TOOLS is the tools folder, with QEMU 11 for
+# Windows unpacked in emu/qemu (see docs/RESEARCH.md).
+import os, shutil, subprocess, sys, time
+T = os.environ["RUST_DOS_TOOLS"]
+image, results, cpu, mb, limit = (sys.argv[1:] + ["486", "64", "120"][len(sys.argv) - 3:])[:5]
+HERE = os.path.dirname(os.path.abspath(__file__))
+xtask = os.environ.get("XTASK", HERE + "/../xtask/target/release/xtask.exe")
+os.makedirs(results, exist_ok=True)
+copy = os.path.abspath(results + "/disk.vhd")
+shutil.copyfile(image, copy)
+p = subprocess.Popen([T + "/emu/qemu/qemu-system-i386.exe", "-display", "none", "-audio", "none", "-monitor", "stdio", "-m", mb, "-cpu", cpu,
+    "-accel", "tcg", "-no-reboot", "-drive", f"file={copy},if=ide,format=raw", "-boot", "c", "-nic", "none", "-rtc", "base=localtime",
+    "-icount", os.environ.get("QEMU_RATE", "shift=auto")],
+    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+    cwd=results, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+start = time.time()
+try:
+    p.wait(float(limit))
+    how = "powered off"
 except subprocess.TimeoutExpired:
- p.stdin.write(b"screendump screen.ppm\n"); p.stdin.flush(); time.sleep(1); p.kill(); p.wait(); how="stopped at the time limit"
-print(open(out,"rb").read().decode("latin1").replace("\r","") if os.path.exists(out) else "no output"); print(f"[{how} after {time.time()-t:.0f} s]")
+    p.stdin.write(b"screendump screen.ppm\n")
+    p.stdin.flush()
+    time.sleep(1)
+    p.kill()
+    p.wait()
+    how = "stopped at the time limit"
+print(f"[{how} after {time.time() - start:.0f} s]")
+subprocess.run([xtask, "undisk", copy, results, "OUT"], check=True)
+os.remove(copy)
+summary = results + "/OUT/SUMMARY.TXT"
+print(open(summary, "rb").read().decode("latin1").replace("\r", "") if os.path.exists(summary) else "no summary")
+sys.exit(0 if os.path.exists(results + "/OUT/DONE.TXT") else 1)

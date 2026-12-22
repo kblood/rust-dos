@@ -1,5 +1,5 @@
 //! Builds every program for every target and packs it into `dist/<target>/<NAME>.EXE`.
-use crate::{disk, pack, setup};
+use crate::{boot, pack, setup};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
@@ -8,8 +8,9 @@ pub struct Target {
     /// Folder in `dist/`.
     pub folder: &'static str,
 }
-pub const TARGETS: [Target; 3] = [
+pub const TARGETS: [Target; 4] = [
     Target { name: "i586-dos", folder: "i586" },
+    Target { name: "i486dx-dos", folder: "i486dx" },
     Target { name: "i486sx-dos", folder: "i486sx" },
     Target { name: "i386-dos", folder: "i386" },
 ];
@@ -19,12 +20,13 @@ pub struct Program {
     pub workspace: &'static str,
 }
 #[rustfmt::skip]
-pub const PROGRAMS: [Program; 7] = [
+pub const PROGRAMS: [Program; 8] = [
     Program { package: "hello-nostd", exe: "HELLO0", workspace: "examples" },
     Program { package: "hello", exe: "HELLO", workspace: "examples" },
     Program { package: "selftest", exe: "SELFTEST", workspace: "examples" },
     Program { package: "devices", exe: "DEVICES", workspace: "examples" },
     Program { package: "demo3d", exe: "DEMO3D", workspace: "examples" },
+    Program { package: "glide1", exe: "GLIDE1", workspace: "examples" },
     Program { package: "bevy-first", exe: "BEVY1", workspace: "bevy" },
     Program { package: "bevy-city", exe: "CITY", workspace: "bevy" },
 ];
@@ -47,6 +49,8 @@ pub fn cargo(repo: &Path, tools: &Path, target: &str, words: &[&str]) -> Result<
     c.env("RUSTC_BOOTSTRAP", "1")
         .env("RUSTFLAGS", rustflags(repo))
         .env("__CARGO_TESTS_ONLY_SRC_ROOT", tools.join("std-src/library"))
+        // For programs that say what they were built for.
+        .env("RUST_DOS_TARGET", target)
         .env("CARGO_TARGET_DIR", tools.join(format!("target-{target}")));
     if std::env::var_os("CARGO_BUILD_JOBS").is_none() {
         c.env("CARGO_BUILD_JOBS", "4");
@@ -56,9 +60,14 @@ pub fn cargo(repo: &Path, tools: &Path, target: &str, words: &[&str]) -> Result<
     setup::done(&mut c)
 }
 
-/// `only`: names of targets or folders; empty means all.
+/// `only`: names of targets or folders; empty means all. Works beside `dist/`, and touches that only when everything is
+/// ready, one file at a time and never removing any: someone may be testing with it.
 pub fn build(repo: &Path, tools: &Path, only: &[&str]) -> Result<(), String> {
-    let dist = repo.join("dist");
+    // A std from before the last change of its overlay would not fit the runtime.
+    setup::library_for_dos(repo, tools)?;
+    let dist = tools.join("dist");
+    let _ = std::fs::remove_dir_all(&dist);
+    copy(&repo.join("dist"), &dist)?;
     let targets = TARGETS.iter().filter(|t| only.is_empty() || only.contains(&t.name) || only.contains(&t.folder));
     for t in targets {
         let out = tools.join(format!("target-{0}/{0}/release", t.name));
@@ -85,8 +94,25 @@ pub fn build(repo: &Path, tools: &Path, only: &[&str]) -> Result<(), String> {
         }
     }
     notes(repo, &dist)?;
-    // Everything as a drive for ao486 or QEMU.
-    disk::image(&dist, &dist.join("rust-dos.vhd")).map(|_| ())
+    boot::image(repo, tools, &dist, None, &[], &dist.join("rust-dos.vhd"))?;
+    copy(&dist, &repo.join("dist"))
+}
+
+/// Copies a folder over another. Each file appears whole, by renaming. Files that are equal stay untouched.
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    std::fs::create_dir_all(to).map_err(|e| err(to, e))?;
+    let Ok(entries) = std::fs::read_dir(from) else { return Ok(()) };
+    for entry in entries {
+        let (path, name) = entry.map(|e| (e.path(), e.file_name())).map_err(|e| err(from, e))?;
+        let (target, new) = (to.join(&name), to.join("NEW.TMP"));
+        if path.is_dir() {
+            copy(&path, &target)?;
+        } else if std::fs::read(&path).ok() != std::fs::read(&target).ok() {
+            std::fs::copy(&path, &new).and_then(|_| std::fs::rename(&new, &target)).map_err(|e| err(&target, e))?;
+        }
+    }
+    Ok(())
 }
 
 /// Licence texts and checksums that belong to the programs.

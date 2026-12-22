@@ -1,0 +1,10 @@
+KERNEL.SYS, COMMAND.COM, MEM.EXE and FDAPM.COM are parts of FreeDOS 1.4
+(April 2025), unchanged, from its boot floppy. They are under the GNU General
+Public License, version 2 or later. They stand beside the other programs on
+this disk and are no part of them.
+
+Programs and source code:  https://www.freedos.org/download/
+The kernel's source code:  https://github.com/FDOS/kernel
+
+The first sector of this disk is not from FreeDOS. Its source code is
+tools/boot/boot.S of rust-dos, MIT or Apache-2.0 like the rest of it.

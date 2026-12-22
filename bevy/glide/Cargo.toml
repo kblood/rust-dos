@@ -1,0 +1,15 @@
+# The renderer's `Gl` interface on a Glide 2.x card. `cargo test --release --manifest-path bevy/Cargo.toml -p city-glide`
+# draws pictures on a PC with a card made of Rust.
+[package]
+name = "city-glide"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glide.workspace = true
+oc-amiga-render.workspace = true
+
+[dev-dependencies]
+pictures.workspace = true

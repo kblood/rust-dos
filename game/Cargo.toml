@@ -1,0 +1,23 @@
+# The whole game for DOS. It is not in this repository: ../opencity has to be a checkout of its branch port/dos.
+[workspace]
+resolver = "3"
+members = ["play"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[patch.crates-io]
+async-io = { path = "../bevy/async-io" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+strip = false
+debug = false
+
+# Rust 1.99.0 crashes on this crate at a higher level when the processor has no `cmov`.
+[profile.release.package.oc-army]
+opt-level = 1

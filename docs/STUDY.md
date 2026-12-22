@@ -4,7 +4,9 @@
 
 - **measured**: run here, in an emulator. Emulator speed is not the speed of a real machine.
 - **counted**: instructions per frame, from an emulator with a fixed instruction rate. This does not depend on the PC.
-- **estimate**: worked out from those and from typical figures for old processors. No real DOS machine was used.
+- **estimate**: worked out from those and from typical figures for old processors.
+
+Later, another lane ran the programs on two 486 processors rebuilt in an FPGA (MiSTer). Those figures are marked **FPGA**. No old PC was used.
 
 ## Short answer
 
@@ -14,14 +16,19 @@
    there: it looks for its asset files, whose names DOS cannot hold, and it loads the city on threads.
 4. **Bevy's own renderer cannot follow.** It needs wgpu, and wgpu needs Vulkan, DirectX 12, Metal, OpenGL or WebGPU.
 5. Bevy's bookkeeping is a small part of the cost. **Drawing decides** which machine is enough.
-6. Realistic aim: a city district at a playable rate on a **fast Pentium or Pentium II**, by software or a Voodoo card. A 486
-   and ao486 run it, as a slide show.
+6. Realistic aim: a city district at a playable rate on a **fast Pentium or Pentium II**, by software or with a 3D card. A fast 486
+   with FPU draws it 5 to 14 times a second (**FPGA**), without the real game's rules, which are the larger problem there.
 
 ## Which crates build
 
 "Runs" = used by a program that ran on DOS with the right result. "Builds" = compiled to machine code for `i586-dos`, not run.
 
-@TABLE@
+| | Crates of Bevy 0.20.1 (`bevy_…`) |
+|---|---|
+| **Run** | `app`, `color`, `curve`, `diagnostic`, `ecs`, `input`, `internal`, `math`, `platform`, `ptr`, `reflect`, `shape`, `state`, `tasks`, `time`, `transform`, `utils`, and `bevy` itself |
+| **Build** | `a11y`, `animation`, `asset`, `camera`, `clipboard`, `gizmos`, `gltf`, `image`, `input_focus`, `light`, `log`, `material`, `mesh`, `mikktspace`, `picking`, `scene`, `shader`, `sprite`, `text`, `ui`, `window`, `world_serialization` |
+| **Build, but there is nothing below them on DOS** | `render`, `core_pipeline`, `pbr`, `extract`: wgpu finds no graphics interface. `audio`: cpal finds no sound device |
+| **Do not build** | `winit` (windows) and `gilrs` (game controllers): the crates they stand on refuse an unknown system |
 
 What it took:
 
@@ -61,17 +68,19 @@ The Amiga study (`amiga/` in OpenCityBevy) already has a neutral renderer. DOS u
 |---|---|---|
 | `front` | decides what is seen, nearest first; knows no pixels | runs unchanged |
 | `soft` | draws 8-bit pixels into memory, each pixel once | runs unchanged; `crates/dos` copies them to the VGA or VESA card |
-| `gl`, the trait `Gl` with eight calls: `texture`, `vertices`, `begin`, `depth`, `skin`, `model`, `quads`, `end` | hands the same city to a 3D card | a Glide back end would implement this trait. Not written |
+| `gl`, the trait `Gl`: `texture`, `vertices`, `begin`, `depth`, `skin`, `model`, `quads`, `end` and a few for overlays | hands the same city to a 3D card | `bevy/glide` implements it for a Glide 2.x card, see [GLIDE.md](GLIDE.md). Right in pictures with a card made of Rust on a PC; **not run on a real card** |
 
 `CITY.EXE` proves the first two: the unchanged Amiga renderer and city file, while Bevy moves 672 cars and people as entities.
-The Amiga side is turning this renderer into a core that writes to a plain 8- or 16-bit pixel buffer, meant for both machines; DOS should
-move to that when it is ready, and keep only the few lines that copy the buffer to the card.
+It writes to a plain 8-bit pixel buffer; DOS keeps only the few lines that copy the buffer to the card. `CITY check` draws twenty
+pictures and compares their checksums with the PC's.
 
 The renderer's integers-only arithmetic, made for the Amiga, also suits a 486SX and ao486, which have no FPU.
 
 ![Street level at 640x480](pictures/city.png)
 
 ## What a frame costs
+
+This was counted with the renderer of `ea4b34a`. [SPEED.md](SPEED.md) counts today's version cycle by cycle for one processor.
 
 Counted in millions of instructions per frame, `i586-dos`, with DOSBox-X at 50 million instructions a second. QEMU at 125
 million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.30 million).
@@ -101,7 +110,7 @@ million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.3
 |---|---|
 | **Software, 320x200 in 256 colours** (mode 13h) | works on every VGA card. Done |
 | **Software, 640x480 in 256 colours** (VESA) | works, with a linear frame buffer or in banks. Done |
-| **3dfx Glide**, Voodoo 1 to 3 | the best real gain: the card fills pixels, the processor only places corners. The source is open and has DJGPP makefiles for these cards. Its licence covers only the Glide part, so a sold game may contain it (see RESEARCH.md). Two ways: compile its C code for our ELF link with clang, or write the few register accesses in Rust. DOSBox-X imitates the card, so the first tests need no hardware. **Not tried** |
+| **3dfx Glide 2.x** | the best real gain: the card fills pixels, the processor only places corners. Written: our programs load the card's own driver, `GLIDE2X.OVL`, when they run, so nothing of Glide is linked in ([GLIDE.md](GLIDE.md)). **Not run on a card yet** |
 | Other 3D cards of the time (S3 ViRGE, ATI Rage, Matrox) | each needs its own driver under DOS, and most are slower than good software drawing. Not worth it |
 | VESA with 16 or 24 bits per pixel | possible, two to four times the memory traffic, no gain for these textures |
 | wgpu | no DOS back end, and none in sight |
@@ -149,15 +158,24 @@ ao486, from [its own README](https://github.com/MiSTer-devel/ao486_MiSTer) (the 
 | Picture | VGA and SVGA; 640x480 up to 16 million colours |
 | Files | raw disk images named `.vhd`, or a shared folder with 8.3 names |
 
-A test there is prepared: `cargo xtask build` writes `dist/rust-dos.vhd`, a data disk with all programs. Mount it as a second
-drive next to a DOS boot disk and run `I486SX\SELFTEST`, `I486SX\DEVICES` and `I486SX\CITY`.
+A test there is prepared: `cargo xtask build` writes `dist/rust-dos.vhd`, a disk that starts FreeDOS and does the whole test by itself
+([MISTER.md](MISTER.md)).
+
+Two newer cores have an FPU. **FPGA**, pictures a second, one run each:
+
+| `CITY` 320x200 | view 1 | view 2 | view 3 | view 4 |
+|---|---|---|---|---|
+| ao486 TetriumDX, 75 MHz | 7.6 | 14.4 | 8.6 | 4.9 |
+| z486, 85 MHz | 7.1 | 14.1 | 8.5 | 4.2 |
+
+They are 486s: no `CMPXCHG8B`, `RDTSC` or `CMOV`, and z486 has no `CPUID` either. Our `i586-dos` programs hold none of these.
 
 ## Not tested
 
-- Any real DOS machine, real graphics card, keyboard or mouse. ao486.
+- Any old PC, real graphics card, keyboard or mouse. Plain ao486.
 - Movement of the mouse; only that a driver is found or missing.
 - Sound. Nothing is written for it. A Sound Blaster needs an interrupt and a DMA buffer below 16 MB; both are possible through DPMI.
-- Glide, a Voodoo card (real or emulated).
+- A 3D card, real or emulated.
 - Windows 9x, OS/2, or a DPMI host other than CWSDPMI.
 - Playing our game on DOS.
 

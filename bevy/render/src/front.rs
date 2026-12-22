@@ -8,6 +8,7 @@ use crate::{
 use alloc::vec::Vec;
 
 #[derive(Clone, Copy, Debug)]
+#[repr(C)]
 pub struct V3 {
     pub x: i32,
     pub y: i32,
@@ -17,6 +18,7 @@ pub struct V3 {
 /// The camera. Yaw is the game's `atan2(x, z)`; a positive pitch looks down. There is no roll, which keeps ground and
 /// roofs at one distance along a row of pixels.
 #[derive(Clone, Copy, Debug)]
+#[repr(C)]
 pub struct Eye {
     pub at: V3,
     pub yaw: u16,
@@ -24,8 +26,30 @@ pub struct Eye {
     pub night: bool,
 }
 
+/// How much is drawn. A `View` begins with `FULL`; put in another before `Front::look`.
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct Detail {
+    /// Nothing at all beyond this.
+    pub far: Fx,
+    /// Eighths of the distance to which trees, posts, markings, cars and people are usually drawn.
+    pub small: i32,
+    /// One of the eight steps of haze is 2^this metres deep.
+    pub haze: i32,
+}
+impl Detail {
+    pub const FULL: Detail = Detail { far: FAR, small: 8, haze: 6 };
+    /// For slow machines: half as far, in haze twice as thick.
+    pub const LOW: Detail = Detail { far: metres(320), small: 4, haze: 5 };
+
+    pub(crate) fn reach(&self, usual: Fx) -> Fx {
+        ((usual >> 3) * self.small).min(self.far)
+    }
+}
+
 pub struct View {
     pub eye: Eye,
+    pub detail: Detail,
     pub width: i32,
     pub height: i32,
     /// Pixels to a unit of slope.
@@ -58,13 +82,17 @@ impl View {
             z: mul_dir(ahead.z, slope) + sign * axis.z,
         };
         let planes = [plane(right, 1, sx), plane(right, -1, sx), plane(up, 1, sv), plane(up, -1, sv)];
-        View { eye, width, height, focal, pixel: UNIT / focal, right, up, ahead, planes }
+        View { eye, detail: Detail::FULL, width, height, focal, pixel: UNIT / focal, right, up, ahead, planes }
     }
 
     /// Whether an upright box from the ground to `y1` may be on screen. Twelve multiplies at most.
     pub fn sees(&self, x0: Fx, z0: Fx, x1: Fx, z1: Fx, y1: Fx) -> bool {
+        self.holds(V3 { x: x0, y: 0, z: z0 }, V3 { x: x1, y: y1, z: z1 })
+    }
+
+    fn holds(&self, lo: V3, hi: V3) -> bool {
         let e = self.eye.at;
-        let (lo, hi) = (V3 { x: x0 - e.x, y: -e.y, z: z0 - e.z }, V3 { x: x1 - e.x, y: y1 - e.y, z: z1 - e.z });
+        let [lo, hi] = [lo, hi].map(|p| V3 { x: p.x - e.x, y: p.y - e.y, z: p.z - e.z });
         self.planes.iter().all(|p| {
             let far = |n: i32, lo: i32, hi: i32| mul_dir(if n >= 0 { hi } else { lo }, n);
             far(p.x, lo.x, hi.x) + far(p.y, lo.y, hi.y) + far(p.z, lo.z, hi.z) >= 0
@@ -114,6 +142,9 @@ pub struct Front {
     first: Vec<u16>,
     next: Vec<u16>,
     here: Vec<u16>,
+    behind: Vec<u16>,
+    /// Leaves with movers in them, to be emptied for the next picture.
+    used: Vec<u16>,
 }
 
 const END: u16 = u16::MAX;
@@ -124,19 +155,31 @@ impl Front {
         self.items.clear();
         self.groups.clear();
         // Movers wait in the leaf they stand in.
-        self.first.clear();
-        self.first.resize(city.leaves.len(), END);
+        if self.first.len() != city.leaves.len() {
+            self.first.clear();
+            self.first.resize(city.leaves.len(), END);
+        }
+        for leaf in self.used.drain(..) {
+            self.first[leaf as usize] = END;
+        }
+        let mut lift = 0;
         self.next.clear();
         self.next.resize(city.movers.len(), END);
         for (i, m) in city.movers.iter().enumerate() {
             let model = &MODELS[m.kind as usize];
             let r = model.radius << 8;
-            if view.reach(m.x, m.z, m.x, m.z) > metres(model.far) || !view.sees(m.x - r, m.z - r, m.x + r, m.z + r, model.height << 8) {
+            let top = m.y + (model.height << 8);
+            if view.reach(m.x, m.z, m.x, m.z) > view.detail.reach(metres(model.far))
+                || !view.holds(V3 { x: m.x - r, y: m.y, z: m.z - r }, V3 { x: m.x + r, y: top, z: m.z + r })
+            {
                 continue;
             }
+            // What flies must not vanish with the low houses under it.
+            lift = lift.max(top);
             let leaf = city.leaf(m.x, m.z);
             self.next[i] = self.first[leaf];
             self.first[leaf] = i as u16;
+            self.used.push(leaf as u16);
             work.movers += 1;
             work.nodes += 9;
         }
@@ -153,7 +196,7 @@ impl Front {
             let n: &Node = &city.nodes[at as usize];
             work.nodes += 1;
             work.multiplies += 9;
-            if !view.sees(n.x0, n.z0, n.x1, n.z1, n.y1) {
+            if view.reach(n.x0, n.z0, n.x1, n.z1) > view.detail.far || !view.sees(n.x0, n.z0, n.x1, n.z1, n.y1.max(lift)) {
                 continue;
             }
             let near_lo = (if n.along_z { e.z } else { e.x }) < n.split;
@@ -166,7 +209,7 @@ impl Front {
             depth += 2;
         }
         for (i, g) in city.groups.iter().enumerate() {
-            if view.reach(g.x0, g.z0, g.x1, g.z1) < g.far && view.sees(g.x0, g.z0, g.x1, g.z1, 0) {
+            if view.reach(g.x0, g.z0, g.x1, g.z1) < view.detail.reach(g.far) && view.sees(g.x0, g.z0, g.x1, g.z1, 0) {
                 self.groups.push(i as u16);
             }
         }
@@ -175,11 +218,12 @@ impl Front {
     fn leaf(&mut self, city: &City, view: &View, leaf: usize, work: &mut Work) {
         let e = view.eye.at;
         let object = city.leaves[leaf];
+        let mut top = 0;
         let shown = object != NO_OBJECT && {
             let o = &city.objects[object as usize];
             work.multiplies += 9;
-            let top = city.solids[o.first as usize + o.count as usize - 1].y1;
-            view.reach(o.x0, o.z0, o.x1, o.z1) < o.far && view.sees(o.x0, o.z0, o.x1, o.z1, top)
+            top = city.solids[o.first as usize + o.count as usize - 1].y1;
+            view.reach(o.x0, o.z0, o.x1, o.z1) < view.detail.reach(o.far) && view.sees(o.x0, o.z0, o.x1, o.z1, top)
         };
         if self.first[leaf] == END {
             if shown {
@@ -200,16 +244,20 @@ impl Front {
             mul_dir(m.x - e.x, view.ahead.x) + mul_dir(m.z - e.z, view.ahead.z)
         };
         self.here.sort_unstable_by_key(|&i| (away(i), i));
-        let mut behind = Vec::new();
+        self.behind.clear();
         for &i in &self.here {
             let covered = shown && {
-                // Behind the object if the camera is not on the mover's side of the face that parts them best.
                 let (o, m) = (&city.objects[object as usize], &city.movers[i as usize]);
+                // On or above it: hidden by it only from below. Else behind it if the camera is not on the mover's side
+                // of the face that parts them best.
                 let sides = [(o.x0 - m.x, o.x0 - e.x), (m.x - o.x1, e.x - o.x1), (o.z0 - m.z, o.z0 - e.z), (m.z - o.z1, e.z - o.z1)];
-                sides.iter().max_by_key(|s| s.0).is_some_and(|s| s.1 < 0)
+                match m.y >= top - ONE / 2 {
+                    true => e.y < top,
+                    false => sides.iter().max_by_key(|s| s.0).is_some_and(|s| s.1 < 0),
+                }
             };
             if covered {
-                behind.push(i);
+                self.behind.push(i);
             } else {
                 self.items.push(Item::Mover(i));
             }
@@ -218,6 +266,6 @@ impl Front {
             work.objects += 1;
             self.items.push(Item::Object(object));
         }
-        self.items.extend(behind.into_iter().map(Item::Mover));
+        self.items.extend(self.behind.iter().map(|&i| Item::Mover(i)));
     }
 }

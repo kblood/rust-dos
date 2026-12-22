@@ -8,9 +8,13 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         let target = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy_tree(&entry.path(), &target)?;
-        } else if std::fs::read(&target).ok() != Some(std::fs::read(entry.path())?) {
-            // Only what changed, so that cargo does not rebuild std each time.
-            std::fs::copy(entry.path(), &target)?;
+        } else {
+            let bytes = std::fs::read(entry.path())?;
+            // Only what changed, so that cargo does not rebuild std each time; and not with `copy`, which keeps the time
+            // of the original, so that cargo would take the new file for an old one.
+            if std::fs::read(&target).ok().as_ref() != Some(&bytes) {
+                std::fs::write(&target, bytes)?;
+            }
         }
     }
     Ok(())

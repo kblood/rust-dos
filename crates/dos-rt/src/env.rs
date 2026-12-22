@@ -28,7 +28,7 @@ pub fn block() -> &'static [u8] {
 }
 
 /// Full path of the program, which DOS 3 and later put after the environment.
-fn program_path() -> &'static [u8] {
+pub fn program_path() -> &'static [u8] {
     let env = block();
     if env.is_empty() {
         return b"PROGRAM.EXE";

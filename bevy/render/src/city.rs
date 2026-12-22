@@ -8,7 +8,10 @@
 //! solids 18, objects 12, leaves 2, nodes 14, grounds 10, groups 14, movers 8 bytes each
 //! ```
 
-use crate::fixed::Fx;
+use crate::{
+    fixed::Fx,
+    models::{GLASS, RED_LAMP, WHITE_LAMP},
+};
 use alloc::vec::Vec;
 
 pub const TEXTURE_BYTES: usize = 16384 + 4096 + 1024 + 256 + 64 + 16;
@@ -90,13 +93,18 @@ pub struct Group {
     pub far: Fx,
 }
 
-/// A car or a person.
+/// A car, a person or anything else that moves: 16 bytes. `City::movers` may be filled anew for every picture.
 #[derive(Clone, Copy, Debug)]
+#[repr(C)]
 pub struct Mover {
     pub x: Fx,
     pub z: Fx,
+    /// The foot's height; streets are at 0.
+    pub y: Fx,
     pub yaw: u16,
+    /// Which of `models::MODELS`.
     pub kind: u8,
+    /// Its paint or shirt.
     pub material: u8,
 }
 
@@ -226,7 +234,8 @@ impl City {
             let [x0, z0, x1, z1] = [r.place()?, r.place()?, r.place()?, r.place()?];
             Ok(Group { x0, z0, x1, z1, first: r.u16()?, count: r.u16()?, far: r.u16()? as i32 * 65536 })
         })?;
-        let movers = r.many(movers, |r| Ok(Mover { x: r.place()?, z: r.place()?, yaw: r.u16()?, kind: r.u8()?, material: r.u8()? }))?;
+        let movers =
+            r.many(movers, |r| Ok(Mover { x: r.place()?, z: r.place()?, y: 0, yaw: r.u16()?, kind: r.u8()?, material: r.u8()? }))?;
         let city = City { looks, textures, solids, objects, leaves, nodes, grounds, groups, movers };
         city.check(materials)?;
         Ok(city)
@@ -236,7 +245,8 @@ impl City {
     fn check(&self, materials: usize) -> Result<(), Fault> {
         let m = |i: u8| (i as usize) < materials;
         let t = |i: u8| i == NONE || (i as usize) < self.textures.len();
-        let child = |at: usize, c: i16| if c < 0 { (!c as usize) < self.leaves.len() } else { c as usize > at && (c as usize) < self.nodes.len() };
+        let child =
+            |at: usize, c: i16| if c < 0 { (!c as usize) < self.leaves.len() } else { c as usize > at && (c as usize) < self.nodes.len() };
         let good = self.solids.iter().all(|s| m(s.wall) && m(s.roof) && t(s.texture) && t(s.shop))
             && self.objects.iter().all(|o| o.first as usize + o.count as usize <= self.solids.len())
             && self.leaves.iter().all(|&l| l == NO_OBJECT || (l as usize) < self.objects.len())
@@ -247,6 +257,14 @@ impl City {
             && self.movers.iter().all(|v| m(v.material) && v.kind < crate::models::KINDS)
             && self.looks.iter().all(|l| m(l.base) && l.light.iter().all(|&l| l < 4));
         if good { Ok(()) } else { Err(Fault::BadIndex) }
+    }
+
+    /// The material that looks most like a colour, for paints and shirts. Look it up once and keep it.
+    pub fn nearest(&self, rgb: [u8; 3]) -> u8 {
+        let away = |c: &[u8; 3]| (0..3).map(|i| (c[i] as i32 - rgb[i] as i32).pow(2) as u32 * [3, 4, 2][i]).sum::<u32>();
+        let plain = |i: &usize| ![GLASS, WHITE_LAMP, RED_LAMP].contains(&(*i as u8));
+        let all = &self.looks[0].rgb;
+        (0..all.len()).filter(plain).min_by_key(|&i| away(&all[i])).unwrap_or(0) as u8
     }
 
     /// The leaf a place lies in.

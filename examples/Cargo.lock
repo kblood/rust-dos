@@ -57,6 +57,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "glide"
+version = "0.1.0"
+dependencies = [
+ "dos-rt",
+]
+
+[[package]]
+name = "glide1"
+version = "0.1.0"
+dependencies = [
+ "dos",
+ "dos-rt",
+ "glide",
+]
+
+[[package]]
 name = "hello"
 version = "0.1.0"
 dependencies = [
@@ -87,6 +103,7 @@ dependencies = [
 name = "selftest"
 version = "0.1.0"
 dependencies = [
+ "dos",
  "dos-rt",
 ]
 

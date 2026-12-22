@@ -5,6 +5,7 @@
 #![no_std]
 
 pub mod abi;
+pub mod archive;
 pub mod clock;
 pub mod crash;
 pub mod dos;
@@ -18,6 +19,7 @@ mod mem;
 pub mod no_std_program;
 pub mod port;
 pub mod start;
+pub mod threads;
 
 
 pub use dos::DosError;

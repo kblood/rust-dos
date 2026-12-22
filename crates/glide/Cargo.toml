@@ -1,0 +1,16 @@
+[package]
+name = "glide"
+description = "Draws with a Glide 2.x card on MS-DOS through the driver file GLIDE2X.OVL, loaded while the program runs"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Not a member of a workspace of its own accord: `cargo test --manifest-path crates/glide/Cargo.toml` runs on a PC.
+[target.'cfg(target_os = "dos")'.dependencies]
+dos-rt = { path = "../dos-rt" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("dos"))'] }
+
+[workspace]

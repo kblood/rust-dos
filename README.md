@@ -8,6 +8,9 @@ one `.EXE` with everything inside. Nothing of C, DJGPP or the GPL is linked in.
 *Bevy 0.20.1 moves the cars and people, a software renderer draws. The picture was read back from video memory in DOSBox-X.*
 
 - [docs/STUDY.md](docs/STUDY.md): how much of Bevy and of our game can follow, and on which machines
+- [docs/SPEED.md](docs/SPEED.md): where the time of a picture goes, and what would make it faster
+- [docs/GLIDE.md](docs/GLIDE.md): drawing with a Glide 2.x card
+- [docs/MISTER.md](docs/MISTER.md): the disk that tests all programs by itself on MiSTer's 486 cores
 - [docs/RESEARCH.md](docs/RESEARCH.md): what others have done, and the routes tried
 
 ## Build everything
@@ -21,8 +24,8 @@ cd rust-dos
 cargo xtask all
 ```
 
-That fetches the tools, builds all programs for three kinds of machine into `dist/`, and runs them in an emulator without a
-window or sound. The tools go to `.tools/`, or to the folder named in `RUST_DOS_TOOLS` or in a file `tools-dir.txt`. Your own
+That fetches the tools, builds all programs for four kinds of machine into `dist/`, and runs them in an emulator without a
+window or sound, one after the other. The tools go to `.tools/`, or to the folder named in `RUST_DOS_TOOLS` or in a file `tools-dir.txt`. Your own
 Rust stays as it is. The same in steps:
 
 ```
@@ -61,7 +64,8 @@ Without std: `#![no_std]`, `#![no_main]`, and `dos_rt::no_std_program!();`. See 
 
 | Target | Machine | Floats |
 |---|---|---|
-| `i586-dos` | Pentium and later | FPU |
+| `i586-dos` | Pentium and later; so far also every 486 with FPU, because our programs hold no instruction it lacks | FPU |
+| `i486dx-dos` | 486 with FPU, code ordered for that processor | FPU |
 | `i486sx-dos` | 486 and later, ao486 | software |
 | `i386-dos` | 386 and later | software |
 
@@ -76,7 +80,21 @@ Without std: `#![no_std]`, `#![no_main]`, and `dos_rt::no_std_program!();`. See 
 | Arguments, environment, exit codes | |
 | Panic messages (exit code 101), a register report after a CPU fault (134) | Panics cannot be caught; the program ends |
 
-`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks), the keyboard and the mouse.
+`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks, ET4000), the keyboard and the mouse.
+
+For programs that come from bigger systems, `dos-rt` has two helpers:
+
+- **Long file names**: `cargo xtask archive <folder> GAME.DAT` packs a folder into one file, and `dos_rt::archive` shows it to std
+  as that folder again. The program's `File::open("assets/a very long name.glb")` stays as it is.
+- **Threads**: `dos_rt::threads::in_turn` lets `thread::spawn` run the work at once, on the only thread there is. It is
+  right for work that ends by itself, and wrong for threads that wait for each other.
+
+## A disk that starts by itself
+
+```
+cargo xtask boot my-job.bat my-disk.vhd [more files]   # FreeDOS, dist/, and what my-job.bat says; see tools/boot
+cargo xtask undisk my-disk.vhd results OUT             # fetches what the job wrote
+```
 
 Worth knowing:
 
@@ -99,4 +117,5 @@ Our code: MIT or Apache-2.0, as you like. `std-overlay/` changes files of the Ru
 
 Every program contains [CWSDPMI](https://sandmann.dotster.com/cwsdpmi/) release 7 by Charles W Sandmann, unmodified. That may
 be sold and passed on, if users are told that they can get its source and updates, and where. `dist/CWSDPMI.TXT` says so: keep it
-with the programs. DOSBox-X is GPL; it only tests the programs and is never shipped.
+with the programs. DOSBox-X is GPL; it only tests the programs and is never shipped. The disk image `dist/rust-dos.vhd` also
+holds four unchanged files of FreeDOS (GPL), beside our programs and not linked to them: see docs/MISTER.md before passing it on.

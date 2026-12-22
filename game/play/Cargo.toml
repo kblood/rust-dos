@@ -1,0 +1,24 @@
+[package]
+name = "opencity"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy = { path = "../../opencity/amiga/bevy/stand-in", features = ["scene"] }
+opencity-bevy = { path = "../../opencity/amiga/bevy/game" }
+oc-contract = { path = "../../opencity/amiga/bevy/same/oc-contract" }
+oc-economy = { path = "../../opencity/amiga/bevy/same/oc-economy" }
+oc-figures = { path = "../../opencity/amiga/bevy/same/oc-figures" }
+oc-people = { path = "../../opencity/amiga/bevy/same/oc-people" }
+oc-traffic = { path = "../../opencity/amiga/bevy/same/oc-traffic" }
+oc-amiga-render = { path = "../../opencity/amiga/render" }
+# Not every 486 has CPUID, so nothing may ask for it.
+blake3 = { version = "1", default-features = false, features = ["no_sse2", "no_sse41", "no_avx2", "no_avx512"] }
+sha2 = { version = "0.10", features = ["force-soft"] }
+
+[target.'cfg(target_os = "dos")'.dependencies]
+dos = { path = "../../crates/dos" }
+dos-rt = { path = "../../crates/dos-rt" }
+dos-getrandom = { path = "../../bevy/dos-getrandom" }

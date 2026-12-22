@@ -29,15 +29,20 @@ const CASES: &[Case] = &[
     case("DEVICES", "", 0, " 0 failed"),
     Case { banked: true, ..case("DEVICES", "banked", 0, " 0 failed") },
     case("DEMO3D", "frames 10", 0, "frames"),
+    // The emulated machine has no such card.
+    case("GLIDE1", "", 2, "No GLIDE2X.OVL"),
     case("BEVY1", "", 0, "turrets left"),
     case("CITY", "frames 5", 0, "frames"),
     case("CITY", "640x480 view 2 frames 5", 0, "frames"),
+    case("CITY", "glide frames 5", 0, "No GLIDE2X.OVL"),
+    case("CITY", "check", 0, " 0 failed"),
 ];
 
 fn machine(folder: &str, banked: bool) -> Machine {
     let (cpu, fpu) = match folder {
         "i386" => ("386", false),
         "i486sx" => ("486", false),
+        "i486dx" => ("486", true),
         _ => ("pentium", true),
     };
     // The S3 card of DOSBox-X has a linear frame buffer; its `vesa_nolfb` machine has none.
@@ -53,7 +58,8 @@ pub fn test(repo: &Path, tools: &Path, only: &[&str]) -> Result<(), String> {
     let (next, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     std::thread::scope(|s| {
         // One emulator keeps one processor core busy.
-        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get() / 4).clamp(1, 4) {
+        let at_once = std::env::var("RUST_DOS_JOBS").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+        for _ in 0..at_once {
             s.spawn(|| {
                 while let Some(&(folder, case)) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let name = format!("{folder}/{}.EXE {}", case.exe, case.args);

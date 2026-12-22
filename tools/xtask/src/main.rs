@@ -1,4 +1,6 @@
 //! Everything around the compiler. Start it with `cargo xtask <command>` in the root of the repository.
+mod archive;
+mod boot;
 mod build;
 mod disk;
 mod pack;
@@ -13,12 +15,18 @@ use std::time::Duration;
 const USAGE: &str = "usage: cargo xtask <command>
   all                      setup, build and test
   setup                    fetch Rust, the DPMI host and the emulator into the tools folder, and make std for DOS
-  build [target ...]       all programs into dist/; targets: i586 i486sx i386
-  test [target ...]        run dist/ in the emulator, without a window
+  build [target ...]       all programs into dist/; targets: i586 i486dx i486sx i386
+  test [target ...]        run dist/ in the emulator, without a window; RUST_DOS_JOBS=4 runs four at a time
   cargo <target> <words>   cargo build --release <words> for one target, for example: cargo i586-dos --manifest-path my/Cargo.toml
   pack <in.elf> <out.exe>  make a DOS program
   run <file.exe> [words]   run a DOS program in the emulator; RUST_DOS_CPU=486,nofpu,16mb,cycles=20000 picks the machine
-  disk <folder> <out.img>  a raw 32 MB hard disk image with these files, for QEMU or ao486 (there named .vhd)
+  archive <folder> <out> [without <path> ...]
+                           one file that dos_rt::archive shows as a folder with long names
+  disk <folder> <out.vhd>  a raw hard disk image with these files, for QEMU or MiSTer; it starts by itself if there is a KERNEL.SYS
+  boot <job.bat> <out.vhd> [file ...]
+                           the image of dist/ with FreeDOS, other work to do, and more files for its root folder
+  undisk <image> <folder> [OUT]
+                           the files of an image, or only those in its folder OUT
   png <in.bmp> <out.png>   turn a picture the programs wrote into a PNG";
 
 fn main() {
@@ -34,7 +42,12 @@ fn main() {
         ["test", ref only @ ..] => test::test(repo, &tools, only),
         ["cargo", target, ref words @ ..] => build::cargo(repo, &tools, target, words),
         ["pack", elf, out] => pack::pack(Path::new(elf), &setup::stub(&tools), Path::new(out)).map(|n| println!("{out}: {n} bytes")),
+        ["archive", folder, out] => archive(folder, out, &[]),
+        ["archive", folder, out, "without", ref skip @ ..] => archive(folder, out, skip),
         ["disk", folder, out] => disk::image(Path::new(folder), Path::new(out)).map(|n| println!("{out}: {n} bytes")),
+        ["boot", job, out, ref with @ ..] => boot::image(repo, &tools, &repo.join("dist"), Some(Path::new(job)), with, Path::new(out)).map(|n| println!("{out}: {n} bytes")),
+        ["undisk", image, out] => undisk(image, out, ""),
+        ["undisk", image, out, only] => undisk(image, out, only),
         ["png", bmp, png] => picture::to_png(Path::new(bmp), Path::new(png)),
         ["run", exe, ref rest @ ..] => run_one(&tools, Path::new(exe), rest),
         _ => Err(USAGE.into()),
@@ -43,6 +56,14 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(1);
     }
+}
+
+fn undisk(image: &str, out: &str, only: &str) -> Result<(), String> {
+    disk::extract(Path::new(image), Path::new(out), only).map(|n| println!("{out}: {n} files"))
+}
+
+fn archive(folder: &str, out: &str, skip: &[&str]) -> Result<(), String> {
+    archive::pack(Path::new(folder), Path::new(out), skip).map(|(files, bytes)| println!("{out}: {files} files, {bytes} bytes"))
 }
 
 fn run_one(tools: &Path, exe: &Path, args: &[&str]) -> Result<(), String> {

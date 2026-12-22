@@ -71,7 +71,7 @@ The price is the same check at every Rust update, because the overlay is tied to
 | Tool | Version | Licence | Use |
 |---|---|---|---|
 | [DOSBox-X](https://github.com/joncampbell123/dosbox-x) | 2026.12.01, portable | GPL-2.0, a separate program that is never shipped | `cargo xtask test` |
-| [FreeDOS](https://www.freedos.org/) | 1.4 | GPL and others, never shipped | a second DOS, `tools/freedos/qemu.py`; the self-test passes there too |
+| [FreeDOS](https://www.freedos.org/) | 1.4 | GPL and others; four of its files stand on the test disk `rust-dos.vhd` | a second DOS, `tools/freedos/qemu.py`; the self-test passes there too |
 | [QEMU](https://qemu.weilnetz.de/) | 2026-12-18 build | GPL-2.0, never shipped | runs FreeDOS, at a fixed instruction rate, which gives the counts in STUDY.md |
 
 ## 3dfx Glide
@@ -85,6 +85,8 @@ The price is the same check at every Rust update, because the overlay is tied to
   it (the text was read here; this is not legal advice).
 - DOSBox-X imitates a Voodoo card ([guide](https://dosbox-x.com/wiki/Guide%3ASetting-up-3dfx-Voodoo-in-DOSBox%E2%80%90X)), so a
   Glide program could be tested without the real card (author; not tried).
+- **What we do**: load the card's own driver, `GLIDE2X.OVL`, when the program runs. Nothing of Glide is linked, copied or shipped.
+  The interface was checked against 3dfx's published header; see [GLIDE.md](GLIDE.md).
 
 ## ao486
 

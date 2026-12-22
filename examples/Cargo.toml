@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hello-nostd", "hello", "selftest", "diag", "screen", "demo3d", "devices"]
+members = ["hello-nostd", "hello", "selftest", "diag", "screen", "demo3d", "devices", "glide1"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 dos-rt = { path = "../crates/dos-rt" }
 dos = { path = "../crates/dos" }
+glide = { path = "../crates/glide" }
 
 [profile.dev]
 panic = "abort"

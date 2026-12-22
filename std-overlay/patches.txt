@@ -1,5 +1,7 @@
 # Edits to the Rust 1.99.0 library sources, applied to a copy by `cargo xtask`.
 # `@@ file`, then the text to find (must occur exactly once), `====`, and the replacement.
+# exp and its family use the software versions: FYL2X and F2XM1 are wrong from the
+# fourth digit on MiSTer's z486.
 @@ std/build.rs
         || target_os == "vexos"
 
@@ -134,10 +136,10 @@ mod common;
 ====
     target_os = "dos" => {
         mod dos;
-        pub use dos::{available_parallelism, sleep};
+        pub use dos::{Thread, available_parallelism, sleep};
         #[expect(dead_code)]
         mod unsupported;
-        pub use unsupported::{Thread, current_os_id, set_name, yield_now, DEFAULT_MIN_STACK_SIZE};
+        pub use unsupported::{current_os_id, set_name, yield_now, DEFAULT_MIN_STACK_SIZE};
     }
     target_os = "hermit" => {
         mod hermit;
@@ -201,3 +203,44 @@ pub mod os {
     let x86_no_sse2 = cfg.target_arch == "x86"
         && !cfg.target_features.iter().any(|f| f == "sse2")
         && env::var("CARGO_CFG_TARGET_ABI").as_deref() != Ok("softfloat");
+@@ compiler-builtins/libm/src/math/exp.rs
+        name: x87_exp,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_exp,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ compiler-builtins/libm/src/math/exp2.rs
+        name: x87_exp2,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_exp2,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ compiler-builtins/libm/src/math/exp10.rs
+        name: x87_exp10,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_exp10,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ compiler-builtins/libm/src/math/expf.rs
+        name: x87_expf,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_expf,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ compiler-builtins/libm/src/math/exp2f.rs
+        name: x87_exp2f,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_exp2f,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ compiler-builtins/libm/src/math/exp10f.rs
+        name: x87_exp10f,
+        use_arch_required: x86_no_sse2,
+====
+        name: x87_exp10f,
+        use_arch_required: all(x86_no_sse2, not(target_os = "dos")),
+@@ std_detect/src/detect/os/x86.rs
+    if cfg!(target_env = "sgx") {
+====
+    // DOS: a 486 may lack CPUID, which would be a fault, and no DPMI host switches SSE on.
+    if cfg!(any(target_env = "sgx", target_os = "dos")) {

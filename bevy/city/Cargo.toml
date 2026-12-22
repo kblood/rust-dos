@@ -11,3 +11,6 @@ dos.workspace = true
 dos-bevy.workspace = true
 dos-rt.workspace = true
 oc-amiga-render.workspace = true
+pictures.workspace = true
+glide.workspace = true
+city-glide.workspace = true

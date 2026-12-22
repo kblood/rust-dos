@@ -2,14 +2,20 @@
 
 /// Layout of `dos_rt::dos::Entry`.
 #[repr(C)]
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Entry {
     pub size: u32,
     pub date: u16,
     pub time: u16,
     pub attributes: u8,
     pub name_len: u8,
-    pub name: [u8; 13],
+    pub name: [u8; 100],
+}
+
+impl Default for Entry {
+    fn default() -> Self {
+        Entry { size: 0, date: 0, time: 0, attributes: 0, name_len: 0, name: [0; 100] }
+    }
 }
 
 unsafe extern "C" {
@@ -39,6 +45,7 @@ unsafe extern "C" {
     pub fn dosrt_sleep_nanos(nanos: u64);
     pub fn dosrt_unix_time(nanos: *mut u32) -> u64;
     pub fn dosrt_is_device(handle: u16) -> bool;
+    pub fn dosrt_threads_in_turn() -> bool;
     pub fn dosrt_exit(code: i32) -> !;
     pub fn dosrt_cleanup();
 }

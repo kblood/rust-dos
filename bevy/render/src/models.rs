@@ -1,4 +1,4 @@
-//! Cars and people as a few flat-shaded hulls that stand on each other. Lengths are 1/256 metre.
+//! What moves, as a few flat-shaded hulls that stand on each other. Lengths are 1/256 metre.
 
 /// Materials every district file begins with, in this order.
 pub const GLASS: u8 = 0;
@@ -14,7 +14,17 @@ pub const OWN: u8 = 255;
 pub const CAR: u8 = 0;
 pub const VAN: u8 = 1;
 pub const PERSON: u8 = 2;
-pub const KINDS: u8 = 3;
+/// The same person with the legs apart; change between the two as they walk.
+pub const STRIDE: u8 = 3;
+pub const LYING: u8 = 4;
+/// On two wheels, without and with somebody on it.
+pub const BIKE: u8 = 5;
+pub const RIDDEN: u8 = 6;
+pub const TRUCK: u8 = 7;
+pub const BOAT: u8 = 8;
+pub const PLANE: u8 = 9;
+pub const HELICOPTER: u8 = 10;
+pub const KINDS: u8 = 11;
 
 /// A box whose top may be smaller than its bottom: `[x0, z0, x1, z1]`, x to the right, z ahead.
 pub struct Hull {
@@ -60,11 +70,20 @@ const fn wheel(side: u8, z: i32) -> Patch {
     Patch { side, at: [z - 85, 0, z + 85, 165], material: DARK }
 }
 
+const WHEELS: Hull = Hull { y0: 0, y1: 160, bottom: [-14, -250, 14, 250], top: [-14, -230, 14, 230], materials: [DARK; 5] };
+const FRAME: Hull = Hull { y0: 160, y1: 245, bottom: [-35, -190, 35, 150], top: [-28, -160, 28, 120], materials: [OWN; 5] };
+
 pub static MODELS: [Model; KINDS as usize] = [
     Model {
         hulls: &[
             Hull { y0: 50, y1: 235, bottom: [-225, -560, 225, 560], top: [-218, -545, 218, 530], materials: [OWN; 5] },
-            Hull { y0: 235, y1: 375, bottom: [-205, -400, 205, 260], top: [-165, -310, 165, 100], materials: [GLASS, GLASS, GLASS, GLASS, OWN] },
+            Hull {
+                y0: 235,
+                y1: 375,
+                bottom: [-205, -400, 205, 260],
+                top: [-165, -310, 165, 100],
+                materials: [GLASS, GLASS, GLASS, GLASS, OWN],
+            },
         ],
         patches: &[
             wheel(0, -345),
@@ -83,7 +102,7 @@ pub static MODELS: [Model; KINDS as usize] = [
     Model {
         hulls: &[
             Hull { y0: 60, y1: 300, bottom: [-245, -640, 245, 640], top: [-245, -640, 245, 560], materials: [OWN; 5] },
-            Hull { y0: 300, y1: 560, bottom: [-245, -640, 245, 540], top: [-230, -630, 230, 330], materials: [OWN, OWN, OWN, GLASS, OWN] },
+            Hull { y0: 300, y1: 560, bottom: [-245, -640, 245, 560], top: [-230, -630, 230, 330], materials: [OWN, OWN, OWN, GLASS, OWN] },
         ],
         patches: &[
             wheel(0, -400),
@@ -109,5 +128,116 @@ pub static MODELS: [Model; KINDS as usize] = [
         height: 450,
         radius: 70,
         far: 110,
+    },
+    Model {
+        hulls: &[
+            Hull { y0: 0, y1: 210, bottom: [-42, -95, 42, 100], top: [-46, -28, 46, 28], materials: [TROUSERS; 5] },
+            Hull { y0: 210, y1: 375, bottom: [-50, -28, 50, 30], top: [-62, -30, 62, 30], materials: [OWN; 5] },
+            Hull { y0: 375, y1: 450, bottom: [-24, -26, 24, 30], top: [-26, -26, 26, 28], materials: [SKIN, SKIN, HAIR, SKIN, HAIR] },
+        ],
+        patches: &[],
+        height: 450,
+        radius: 100,
+        far: 110,
+    },
+    Model {
+        hulls: &[
+            Hull {
+                y0: 0,
+                y1: 40,
+                bottom: [-50, -225, 50, 225],
+                top: [-45, -220, 45, 220],
+                materials: [TROUSERS, TROUSERS, DARK, HAIR, TROUSERS],
+            },
+            Hull { y0: 40, y1: 75, bottom: [-60, -20, 60, 160], top: [-50, -15, 50, 150], materials: [OWN; 5] },
+        ],
+        patches: &[],
+        height: 75,
+        radius: 230,
+        far: 110,
+    },
+    Model { hulls: &[WHEELS, FRAME], patches: &[], height: 245, radius: 260, far: 160 },
+    Model {
+        hulls: &[
+            WHEELS,
+            FRAME,
+            Hull { y0: 245, y1: 385, bottom: [-50, -70, 50, 10], top: [-60, -30, 60, 40], materials: [OWN; 5] },
+            Hull { y0: 385, y1: 460, bottom: [-28, -20, 28, 45], top: [-28, -20, 28, 40], materials: [DARK; 5] },
+        ],
+        patches: &[],
+        height: 460,
+        radius: 260,
+        far: 200,
+    },
+    Model {
+        hulls: &[
+            Hull { y0: 90, y1: 280, bottom: [-310, -950, 310, 950], top: [-310, -950, 310, 940], materials: [OWN; 5] },
+            Hull { y0: 280, y1: 740, bottom: [-310, -950, 310, 940], top: [-305, -950, 305, 780], materials: [OWN, OWN, OWN, GLASS, OWN] },
+        ],
+        patches: &[
+            wheel(0, -600),
+            wheel(0, 620),
+            wheel(1, -600),
+            wheel(1, 620),
+            Patch { side: 2, at: [-300, 190, -220, 250], material: RED_LAMP },
+            Patch { side: 2, at: [220, 190, 300, 250], material: RED_LAMP },
+            Patch { side: 3, at: [-290, 170, -200, 230], material: WHITE_LAMP },
+            Patch { side: 3, at: [200, 170, 290, 230], material: WHITE_LAMP },
+        ],
+        height: 740,
+        radius: 1000,
+        far: 300,
+    },
+    Model {
+        hulls: &[
+            Hull { y0: 0, y1: 200, bottom: [-180, -760, 180, 560], top: [-290, -800, 290, 900], materials: [OWN; 5] },
+            Hull {
+                y0: 200,
+                y1: 450,
+                bottom: [-190, -420, 190, 220],
+                top: [-180, -400, 180, 80],
+                materials: [GLASS, GLASS, OWN, GLASS, OWN],
+            },
+        ],
+        patches: &[],
+        height: 450,
+        radius: 900,
+        far: 400,
+    },
+    Model {
+        hulls: &[
+            Hull { y0: 80, y1: 230, bottom: [-90, -500, 90, 800], top: [-140, -1100, 140, 900], materials: [OWN; 5] },
+            Hull { y0: 230, y1: 250, bottom: [-1350, 0, 1350, 330], top: [-1350, 30, 1350, 310], materials: [OWN; 5] },
+            Hull {
+                y0: 250,
+                y1: 400,
+                bottom: [-140, -1100, 140, 420],
+                top: [-110, -1050, 110, 180],
+                materials: [GLASS, GLASS, OWN, GLASS, OWN],
+            },
+            Hull { y0: 400, y1: 620, bottom: [-15, -1150, 15, -850], top: [-10, -1150, 10, -1000], materials: [OWN; 5] },
+        ],
+        patches: &[],
+        height: 620,
+        radius: 1400,
+        far: 600,
+    },
+    Model {
+        hulls: &[
+            Hull { y0: 60, y1: 260, bottom: [-170, -300, 170, 420], top: [-210, -350, 210, 480], materials: [OWN; 5] },
+            Hull { y0: 260, y1: 330, bottom: [-60, -1450, 60, 400], top: [-50, -1450, 50, 380], materials: [OWN; 5] },
+            Hull {
+                y0: 330,
+                y1: 470,
+                bottom: [-200, -300, 200, 420],
+                top: [-150, -250, 150, 200],
+                materials: [GLASS, GLASS, OWN, GLASS, OWN],
+            },
+            Hull { y0: 520, y1: 530, bottom: [-1300, -35, 1300, 35], top: [-1300, -35, 1300, 35], materials: [DARK; 5] },
+        ],
+        patches: &[],
+        height: 530,
+        radius: 1450,
+        far: 600,
     },
 ];

@@ -1,4 +1,5 @@
-//! 256-colour screens: VGA mode 13h, and VESA modes through a linear frame buffer or, on older cards, in banks.
+//! 256-colour screens: VGA mode 13h, VESA modes through a linear frame buffer or, on older cards, in banks, and the modes
+//! of the Tseng ET4000, with or without a VESA BIOS.
 use alloc::vec::Vec;
 use core::fmt;
 use dos_rt::dpmi::{self, RealRegs};
@@ -33,17 +34,40 @@ pub struct Mode {
     pub linear: Option<u32>,
     /// Bank size and step in bytes, for cards without one.
     bank: (usize, usize),
+    /// Which of the card's two windows to write through and which to read through, each with its segment.
+    windows: [(u8, u16); 2],
+    way: Way,
+}
+/// How the memory of the card is reached.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    /// All of it at once.
+    Whole,
+    /// One bank at a time, asked of the VESA BIOS.
+    Vesa,
+    /// One bank at a time, through the ET4000's own register.
+    Tseng,
 }
 impl Mode {
     /// The same mode without the linear frame buffer, if the card can also show it piece by piece.
     pub fn in_banks(self) -> Option<Mode> {
-        (self.bank.0 > 0 && self.bank.1 > 0).then_some(Mode { linear: None, ..self })
+        (self.bank.0 > 0 && self.bank.1 > 0).then_some(Mode { linear: None, way: Way::Vesa, ..self })
+    }
+    /// For a log: `vga`, `vesa-linear`, `vesa-banks` or `et4000`.
+    pub fn name(&self) -> &'static str {
+        match self.way {
+            Way::Whole if self.linear.is_none() => "vga",
+            Way::Whole => "vesa-linear",
+            Way::Vesa => "vesa-banks",
+            Way::Tseng => "et4000",
+        }
     }
 }
 
 pub struct Screen {
     mode: Mode,
-    memory: *mut u8,
+    /// Where to write and where to read.
+    memory: [*mut u8; 2],
 }
 
 fn bios(eax: u32, set: impl FnOnce(&mut RealRegs)) -> RealRegs {
@@ -79,26 +103,91 @@ pub fn vesa_modes() -> Result<Vec<Mode>, Error> {
                 continue;
             }
             let address = buffer.add(40).cast::<u32>().read_unaligned();
+            // Many cards write through window A and read through window B, at the same address.
+            let window = |able: u8| {
+                let has = |w: usize| buffer.add(2 + w).read() & (1 | able) == 1 | able;
+                let w = if has(0) || !has(1) { 0 } else { 1 };
+                (w as u8, word(8 + 2 * w))
+            };
+            let linear = (attributes & 0x80 != 0 && address != 0).then_some(address);
             modes.push(Mode {
                 number,
                 width: word(18) as usize,
                 height: word(20) as usize,
                 pitch: word(16) as usize,
-                linear: (attributes & 0x80 != 0 && address != 0).then_some(address),
+                linear,
+                way: if linear.is_some() { Way::Whole } else { Way::Vesa },
                 bank: (word(6) as usize * 1024, word(4) as usize * 1024),
+                windows: [window(4), window(2)],
             });
         }
         Ok(modes)
     }
 }
 
+/// Looks for the ET4000's bank register and one that its predecessor lacks.
+fn is_et4000() -> bool {
+    // SAFETY: the first two writes are the chip's key; on other cards they choose text attributes and a light pen that
+    // nobody has. Both registers get their old value back.
+    unsafe {
+        port::outb(0x3BF, 3);
+        port::outb(0x3D8, 0xA0);
+        let old = port::inb(0x3CD);
+        let keeps = |value: u8| {
+            port::outb(0x3CD, value);
+            port::inb(0x3CD) == value
+        };
+        let banks = keeps(0x55) && keeps(0x2A);
+        port::outb(0x3CD, old);
+        let index = port::inb(0x3D4);
+        port::outb(0x3D4, 0x33);
+        let old = port::inb(0x3D5);
+        let keeps = |value: u8| {
+            port::outb(0x3D5, value);
+            port::inb(0x3D5) & 15 == value & 15
+        };
+        let start = keeps(old ^ 15) && keeps(old);
+        port::outb(0x3D4, index);
+        banks && start
+    }
+}
+
 impl Screen {
+    /// The quickest way to a picture of this size: a linear frame buffer, the ET4000's own banks, or VESA's.
+    pub fn svga(width: usize, height: usize) -> Result<Screen, Error> {
+        match Self::vesa(width, height) {
+            Ok(screen) if screen.mode.linear.is_some() => Ok(screen),
+            other => Self::et4000(width, height).or(other),
+        }
+    }
+
+    /// A mode of the ET4000's own BIOS, which does not need VESA.
+    pub fn et4000(width: usize, height: usize) -> Result<Screen, Error> {
+        let number = match (width, height) {
+            (640, 400) => 0x2F,
+            (640, 480) => 0x2E,
+            (800, 600) => 0x30,
+            (1024, 768) => 0x38,
+            _ => return Err(Error::NoSuchMode),
+        };
+        if !is_et4000() {
+            return Err(Error::NoSuchMode);
+        }
+        exit::on_exit(text_mode);
+        bios(number, |_| ());
+        if bios(0x0F00, |_| ()).eax & 0x7F != number {
+            return Err(Error::Refused);
+        }
+        let mode = Mode { number: number as u16, width, height, pitch: width, linear: None, bank: (65536, 65536), windows: [(0, 0xA000); 2], way: Way::Tseng };
+        Ok(Screen { mode, memory: [dpmi::real_ptr(0xA000, 0); 2] })
+    }
+
     /// 320x200 on any VGA.
     pub fn vga() -> Screen {
         exit::on_exit(text_mode);
         bios(0x13, |_| ());
-        let mode = Mode { number: 0x13, width: 320, height: 200, pitch: 320, linear: None, bank: (65536, 65536) };
-        Screen { mode, memory: dpmi::real_ptr(0xA000, 0) }
+        let mode = Mode { number: 0x13, width: 320, height: 200, pitch: 320, linear: None, bank: (65536, 65536), windows: [(0, 0xA000); 2], way: Way::Whole };
+        Screen { mode, memory: [dpmi::real_ptr(0xA000, 0); 2] }
     }
 
     /// A VESA mode of this size, with a linear frame buffer if the card has one.
@@ -112,11 +201,12 @@ impl Screen {
     pub fn set(mode: Mode) -> Result<Screen, Error> {
         let memory = match mode.linear {
             // SAFETY: the BIOS says that the frame buffer is there.
-            Some(address) => dpmi::linear_to_ptr(
-                unsafe { dpmi::map_physical(address, (mode.pitch * mode.height) as u32) }.map_err(|_| Error::Refused)?,
-            ),
+            Some(address) => {
+                let at = unsafe { dpmi::map_physical(address, (mode.pitch * mode.height) as u32) };
+                [dpmi::linear_to_ptr(at.map_err(|_| Error::Refused)?); 2]
+            }
             None if mode.bank.0 == 0 || mode.bank.1 == 0 => return Err(Error::NoSuchMode),
-            None => dpmi::real_ptr(0xA000, 0),
+            None => mode.windows.map(|(_, segment)| dpmi::real_ptr(segment, 0)),
         };
         exit::on_exit(text_mode);
         let number = mode.number as u32 | if mode.linear.is_some() { 0x4000 } else { 0 };
@@ -157,7 +247,7 @@ impl Screen {
     pub fn show(&mut self, pixels: &[u8]) {
         assert!(pixels.len() >= self.mode.width * self.mode.height);
         // SAFETY: the source was checked, and `runs` stays inside video memory.
-        self.runs(|video, at, n| unsafe { video.copy_from_nonoverlapping(pixels.as_ptr().add(at), n) });
+        self.runs(0, |video, at, n| unsafe { video.copy_from_nonoverlapping(pixels.as_ptr().add(at), n) });
     }
 
     /// Reads the picture back from video memory: what a monitor would show, not what we meant to show.
@@ -165,41 +255,44 @@ impl Screen {
         let mut pixels = alloc::vec![0; self.mode.width * self.mode.height];
         let to = pixels.as_mut_ptr();
         // SAFETY: as in `show`, the other way round.
-        self.runs(|video, at, n| unsafe { to.add(at).copy_from_nonoverlapping(video, n) });
+        self.runs(1, |video, at, n| unsafe { to.add(at).copy_from_nonoverlapping(video, n) });
         pixels
     }
 
-    /// Calls `copy(video, place in the picture, length)` for pieces that are in one row and one bank, or for the
-    /// whole picture when it is one piece.
-    fn runs(&self, mut copy: impl FnMut(*mut u8, usize, usize)) {
-        let Mode { width, height, pitch, linear, bank: (size, step), .. } = self.mode;
-        let banked = linear.is_none() && self.mode.number != 0x13;
-        if !banked && pitch == width {
-            return copy(self.memory, 0, width * height);
-        }
+    /// Calls `copy(video, place in the picture, length)` for pieces that are in one row and one bank, or in
+    /// one bank if the rows follow each other without a gap. `use_as`: 0 to write, 1 to read.
+    fn runs(&self, use_as: usize, mut copy: impl FnMut(*mut u8, usize, usize)) {
+        let Mode { width, height, pitch, way, bank: (size, step), windows, .. } = self.mode;
+        // Rows without a gap between them are one long row.
+        let (width, height) = if pitch == width { (width * height, 1) } else { (width, height) };
         let mut current = usize::MAX;
         for y in 0..height {
             let mut x = 0;
             while x < width {
                 let at = y * pitch + x;
-                let (offset, n) = if banked {
+                let (offset, n) = if way != Way::Whole {
                     // Banks may start every `step` bytes and show `size` bytes.
                     let bank = at / size * (size / step);
                     if bank != current {
                         current = bank;
-                        bios(0x4F05, |r| (r.ebx, r.edx) = (0, bank as u32));
+                        match way {
+                            // SAFETY: the register of the card that was found; the same bank for writing and reading.
+                            Way::Tseng => unsafe { port::outb(0x3CD, bank as u8 * 0x11) },
+                            _ => drop(bios(0x4F05, |r| (r.ebx, r.edx) = (windows[use_as].0 as u32, bank as u32))),
+                        }
                     }
                     (at % size, (size - at % size).min(width - x))
                 } else {
                     (at, width - x)
                 };
-                copy(self.memory.wrapping_add(offset), y * width + x, n);
+                copy(self.memory[use_as].wrapping_add(offset), y * width + x, n);
                 x += n;
             }
         }
     }
 }
 
-fn text_mode() {
+/// Back to text, before printing results. Happens by itself when the program ends.
+pub fn text_mode() {
     bios(0x03, |_| ());
 }
