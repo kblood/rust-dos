@@ -1,0 +1,196 @@
+# Edits to the Rust 1.99.0 library sources, applied to a copy by `cargo xtask`.
+# `@@ file`, then the text to find (must occur exactly once), `====`, and the replacement.
+@@ std/build.rs
+        || target_os == "vexos"
+
+====
+        || target_os == "vexos"
+        || target_os == "dos"
+
+@@ std/src/sys/pal/mod.rs
+    unix => {
+        mod unix;
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use self::dos::*;
+    }
+    unix => {
+        mod unix;
+@@ std/src/sys/alloc/mod.rs
+    target_os = "windows" => {
+        mod windows;
+====
+    target_os = "dos" => {
+        mod dos;
+        use dos as imp;
+    }
+    target_os = "windows" => {
+        mod windows;
+@@ std/src/sys/alloc/mod.rs
+        target_os = "zkvm",
+    ) => {
+        #[inline]
+====
+        target_os = "zkvm",
+        target_os = "dos",
+    ) => {
+        #[inline]
+@@ std/src/sys/args/mod.rs
+    target_os = "xous",
+))]
+mod common;
+====
+    target_os = "xous",
+    target_os = "dos",
+))]
+mod common;
+@@ std/src/sys/args/mod.rs
+    target_family = "windows" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::*;
+    }
+    target_family = "windows" => {
+@@ std/src/sys/env/mod.rs
+    target_os = "xous",
+))]
+mod common;
+====
+    target_os = "xous",
+    target_os = "dos",
+))]
+mod common;
+@@ std/src/sys/env/mod.rs
+    target_family = "windows" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::*;
+    }
+    target_family = "windows" => {
+@@ std/src/sys/fs/mod.rs
+    target_os = "windows" => {
+        mod windows;
+====
+    target_os = "dos" => {
+        mod dos;
+        use dos as imp;
+    }
+    target_os = "windows" => {
+        mod windows;
+@@ std/src/sys/stdio/mod.rs
+    target_os = "windows" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::*;
+    }
+    target_os = "windows" => {
+@@ std/src/sys/time/mod.rs
+    target_os = "hermit" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        use dos as imp;
+    }
+    target_os = "hermit" => {
+@@ std/src/sys/random/mod.rs
+    target_os = "zkvm" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::fill_bytes;
+    }
+    target_os = "zkvm" => {
+@@ std/src/sys/path/mod.rs
+    target_os = "windows" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::*;
+    }
+    target_os = "windows" => {
+@@ std/src/sys/paths/mod.rs
+    target_os = "hermit" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        use dos as imp;
+    }
+    target_os = "hermit" => {
+@@ std/src/sys/io/error/mod.rs
+    target_os = "hermit" => {
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::*;
+    }
+    target_os = "hermit" => {
+@@ std/src/sys/thread/mod.rs
+    target_os = "hermit" => {
+        mod hermit;
+====
+    target_os = "dos" => {
+        mod dos;
+        pub use dos::{available_parallelism, sleep};
+        #[expect(dead_code)]
+        mod unsupported;
+        pub use unsupported::{Thread, current_os_id, set_name, yield_now, DEFAULT_MIN_STACK_SIZE};
+    }
+    target_os = "hermit" => {
+        mod hermit;
+@@ std/src/sys/thread_local/mod.rs
+        target_os = "vexos",
+    ) => {
+        mod no_threads;
+====
+        target_os = "vexos",
+        target_os = "dos",
+    ) => {
+        mod no_threads;
+@@ std/src/sys/thread_local/mod.rs
+            target_os = "vexos",
+        ) => {
+            pub(crate) fn enable() {
+====
+            target_os = "vexos",
+            target_os = "dos",
+        ) => {
+            pub(crate) fn enable() {
+@@ std/src/sys/exit.rs
+        target_os = "hermit" => {
+            unsafe { hermit_abi::exit(code) }
+====
+        target_os = "dos" => {
+            unsafe { crate::sys::pal::abi::dosrt_exit(code) }
+        }
+        target_os = "hermit" => {
+            unsafe { hermit_abi::exit(code) }
+@@ std/src/sys/env_consts.rs
+#[cfg(target_os = "zkvm")]
+pub mod os {
+====
+#[cfg(target_os = "dos")]
+pub mod os {
+    pub const FAMILY: &str = "";
+    pub const OS: &str = "dos";
+    pub const DLL_PREFIX: &str = "";
+    pub const DLL_SUFFIX: &str = "";
+    pub const DLL_EXTENSION: &str = "";
+    pub const EXE_SUFFIX: &str = ".EXE";
+    pub const EXE_EXTENSION: &str = "EXE";
+}
+
+#[cfg(target_os = "zkvm")]
+pub mod os {
+@@ compiler-builtins/compiler-builtins/src/math/mod.rs
+        not(target_os = "uefi"),
+    ),
+    unix,
+====
+        not(target_os = "uefi"),
+        not(target_os = "dos"),
+    ),
+    unix,

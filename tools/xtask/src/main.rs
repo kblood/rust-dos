@@ -1,5 +1,6 @@
 mod pack;
 mod run;
+mod stdsrc;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -8,6 +9,7 @@ fn main() {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
         ["pack", elf, stub, out] => pack::pack(Path::new(elf), Path::new(stub), Path::new(out)).map(|n| println!("{out}: {n} bytes")),
+        ["std", overlay, original, tools] => stdsrc::prepare(Path::new(overlay), Path::new(original), Path::new(tools)).map(|p| println!("{}", p.display())),
         ["run", exe, ref rest @ ..] => run_one(Path::new(exe), rest),
         _ => Err("usage: xtask pack|run".into()),
     };

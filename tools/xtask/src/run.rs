@@ -47,7 +47,9 @@ pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit
     );
     let write = |name: &str, text: String| std::fs::write(file(name), text).map_err(|e| format!("{name}: {e}"));
     write("DOSBOX.CNF", conf)?;
-    write("RUN.BAT", format!("@echo off\r\n{command} > OUT.TXT\r\necho CODE %ERRORLEVEL% > CODE.TXT\r\n"))?;
+    // `IF ERRORLEVEL n` means "n or more" and works in every DOS, unlike %ERRORLEVEL%.
+    let ladder: String = (0..256).map(|n| format!("if errorlevel {n} set CODE={n}\r\n")).collect();
+    write("RUN.BAT", format!("@echo off\r\n{command} > OUT.TXT\r\n{ladder}echo CODE %CODE% > CODE.TXT\r\n"))?;
     let start = Instant::now();
     let mut args: Vec<String> = ["-conf", &file("DOSBOX.CNF").to_string_lossy()].map(String::from).into();
     args.extend(["-fastlaunch", "-nomenu", "-nogui", "-nopromptfolder", "-exit"].map(String::from));
