@@ -84,6 +84,7 @@ million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.3
 | 320x200, 4 (roofs) | 0.14 | 0.42 | 9.80 | 0.05 | **10.4** |
 | 640x480, 1 | 0.13 | 0.36 | 12.93 | 0.11 | **13.5** |
 | 640x480, 3 | 0.13 | 0.31 | 13.52 | 0.11 | **14.1** |
+| 320x200, 1, **without FPU** (`i486sx-dos`) | 1.80 | 0.55 | 6.33 | 0.05 | **8.7** |
 
 - **Bevy is cheap**: 0.14 million instructions for its schedules, input, and moving 672 entities. That is 2 % of the frame. Our real
   game has far more systems, so its share will grow; that was not measured here.
@@ -131,8 +132,10 @@ swaps to disk. The full game needs far more: its program file alone is 27 MB.
 
 - **It works today.** `i486sx-dos` and `i386-dos` use the compiler's software floats and no FPU instruction.
 - The self-test passes on an emulated 486 and 386 with the FPU switched off.
-- Cost: every `f32` or `f64` operation becomes a call of roughly 50 to 200 instructions (estimate). Our game uses `f64` for its
-  clock and `f32` in most rules, so its rules would suffer more than the picture, which uses integers only.
+- `CITY` and `BEVY1`, both with Bevy, run on the emulated 486 without FPU.
+- **Cost, counted**: Bevy and the rules of `CITY` take 1.80 million instructions a frame instead of 0.14, thirteen times as many. The
+  drawing does not change, because it uses integers only. Our game does most of its rules in `f32` and its clock in `f64`, so
+  without an FPU its rules would cost more than its picture.
 - The 386 lacks `bswap`, `cmpxchg` and `xadd`. The atomics are gone through the compiler; `bswap` still slipped into one place
   even with the processor set to 386, so the runtime carries it out in its fault handler.
 

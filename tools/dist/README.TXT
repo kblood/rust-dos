@@ -19,9 +19,8 @@ Three folders with the same programs:
 
 DEMO3D and CITY end with Escape. They print frames per second at the end.
 
-Every program needs a 386 or better, DOS 3.3 or later, and extended memory:
-2 MB free for the small ones, 8 MB for BEVY1 and CITY. No other file is
-needed. HIMEM.SYS is fine; so is Windows 9x.
+Memory: 2 MB is enough for HELLO, 4 MB for the others. No other file is
+needed. Tested only in emulators: DOSBox-X, and FreeDOS 1.4 in QEMU.
 
 To keep the text:  SELFTEST > OUT.TXT
 
