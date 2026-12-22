@@ -27,7 +27,7 @@ impl Default for Machine {
 /// Copies nothing: `dir` becomes drive C: of the emulated machine. Output lands in `OUT.TXT` and `CODE.TXT` there.
 pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit: Duration) -> Result<Outcome, String> {
     let file = |name: &str| dir.join(name);
-    for old in ["OUT.TXT", "CODE.TXT"] {
+    for old in ["OUT.TXT", "CODE.TXT", "SCREEN.TXT", "EMULATOR.LOG"] {
         let _ = std::fs::remove_file(file(old));
     }
     let conf = format!(
@@ -50,11 +50,18 @@ pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit
     // `IF ERRORLEVEL n` means "n or more" and works in every DOS, unlike %ERRORLEVEL%.
     let ladder: String = (0..256).map(|n| format!("if errorlevel {n} set CODE={n}\r\n")).collect();
     write("RUN.BAT", format!("@echo off\r\n{command} > OUT.TXT\r\n{ladder}echo CODE %CODE% > CODE.TXT\r\nif exist SCREEN.EXE SCREEN.EXE > SCREEN.TXT\r\n"))?;
-    let start = Instant::now();
     let mut args: Vec<String> = ["-conf", &file("DOSBOX.CNF").to_string_lossy()].map(String::from).into();
     args.extend(["-fastlaunch", "-nomenu", "-nogui", "-nopromptfolder", "-exit"].map(String::from));
-    hidden::run(dosbox, &args, limit)?;
-    Ok(collect(dir, start.elapsed()))
+    // Now and then the emulator hangs before it has even opened its log. That says nothing about the program.
+    for _ in 0..3 {
+        let start = Instant::now();
+        let begun = || start.elapsed() < Duration::from_secs(12) || file("EMULATOR.LOG").exists();
+        hidden::run(dosbox, &args, limit, &begun)?;
+        if file("EMULATOR.LOG").exists() {
+            return Ok(collect(dir, start.elapsed()));
+        }
+    }
+    Err("the emulator did not start in three attempts".into())
 }
 
 fn collect(dir: &Path, took: Duration) -> Outcome {
@@ -123,7 +130,8 @@ mod hidden {
         fn CloseHandle(handle: usize) -> i32;
     }
 
-    pub fn run(program: &Path, args: &[String], limit: Duration) -> Result<(), String> {
+    /// Runs until the end, the time limit, or until `begun` says no.
+    pub fn run(program: &Path, args: &[String], limit: Duration, begun: &dyn Fn() -> bool) -> Result<(), String> {
         let wide = |s: &OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
         let desktop_name = wide(OsStr::new(&format!("rust-dos-{}", std::process::id())));
         let mut line = format!("\"{}\"", program.display());
@@ -159,9 +167,13 @@ mod hidden {
                 std::ptr::null(), line.as_mut_ptr(), 0, 0, 0, FLAGS, env.as_ptr().cast(), dir.as_ptr(), &si, &mut pi,
             );
             if ok != 0 {
-                if WaitForSingleObject(pi.process, limit.as_millis() as u32) != 0 {
-                    TerminateProcess(pi.process, 1);
-                    WaitForSingleObject(pi.process, 5000);
+                let start = Instant::now();
+                while WaitForSingleObject(pi.process, 500) != 0 {
+                    if start.elapsed() > limit || !begun() {
+                        TerminateProcess(pi.process, 1);
+                        WaitForSingleObject(pi.process, 5000);
+                        break;
+                    }
                 }
                 CloseHandle(pi.process);
                 CloseHandle(pi.thread);
@@ -175,7 +187,8 @@ mod hidden {
 #[cfg(not(windows))]
 mod hidden {
     use super::*;
-    pub fn run(program: &Path, args: &[String], limit: Duration) -> Result<(), String> {
+    /// Runs until the end, the time limit, or until `begun` says no.
+    pub fn run(program: &Path, args: &[String], limit: Duration, begun: &dyn Fn() -> bool) -> Result<(), String> {
         let mut child = Command::new(program)
             .args(args)
             .env("SDL_VIDEODRIVER", "dummy")
@@ -184,7 +197,7 @@ mod hidden {
             .map_err(|e| format!("{}: {e}", program.display()))?;
         let start = Instant::now();
         while child.try_wait().map_err(|e| e.to_string())?.is_none() {
-            if start.elapsed() > limit {
+            if start.elapsed() > limit || !begun() {
                 let _ = child.kill();
                 let _ = child.wait();
                 break;

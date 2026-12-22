@@ -1,0 +1,9 @@
+[package]
+name = "oc-amiga-render"
+description = "A small city renderer without std or floating point, with two back ends. A copy: see README.md"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]

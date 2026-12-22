@@ -1,0 +1,11 @@
+[package]
+name = "dos-bevy"
+description = "Keyboard and mouse of a DOS machine as Bevy input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy.workspace = true
+dos.workspace = true

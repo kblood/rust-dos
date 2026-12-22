@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hello-nostd", "hello", "selftest", "diag", "screen"]
+members = ["hello-nostd", "hello", "selftest", "diag", "screen", "demo3d"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 dos-rt = { path = "../crates/dos-rt" }
+dos = { path = "../crates/dos" }
 
 [profile.dev]
 panic = "abort"

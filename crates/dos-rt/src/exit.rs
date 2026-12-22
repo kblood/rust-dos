@@ -4,9 +4,13 @@ use crate::Global;
 static CLEANUPS: Global<[Option<fn()>; 16]> = Global::new([None; 16]);
 static COUNT: Global<usize> = Global::new(0);
 
-/// Runs `f` when the program ends, also after a panic or a CPU fault. Last registered runs first.
+/// Runs `f` when the program ends, also after a panic or a CPU fault. Last registered runs first, and each only once.
 pub fn on_exit(f: fn()) {
     let n = COUNT.read();
+    // SAFETY: one thread, copied out.
+    if unsafe { *CLEANUPS.get() }[..n].iter().flatten().any(|&g| core::ptr::fn_addr_eq(f, g)) {
+        return;
+    }
     assert!(n < 16, "too many exit handlers");
     // SAFETY: one thread, index checked.
     unsafe { (*CLEANUPS.get())[n] = Some(f) };
