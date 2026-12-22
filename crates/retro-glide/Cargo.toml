@@ -1,0 +1,15 @@
+[package]
+name = "retro-glide"
+description = "bevy-retro's pictures on a Glide 2.x card"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# `cargo test --release --manifest-path crates/retro-glide/Cargo.toml` draws on a PC, on a card made of Rust. The repository
+# bevy-retro lies beside this one.
+[dependencies]
+glide = { path = "../glide" }
+retro-draw = { path = "../../../bevy-retro/crates/draw" }
+
+[workspace]

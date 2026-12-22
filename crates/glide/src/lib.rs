@@ -46,6 +46,8 @@ pub enum Format {
     Rgb565,
     /// Four bits each, opacity highest.
     Argb4444,
+    /// Five bits each and one, the highest, for what is there at all.
+    Argb1555,
 }
 
 /// A square texture in the card's memory, with its halvings from `large` down to `small`. Edges are powers of two from
@@ -76,8 +78,14 @@ pub trait Card {
     fn depth(&mut self, on: bool);
     /// Whether what follows is mixed with what is there by its opacity.
     fn blend(&mut self, on: bool);
+    /// Whether what follows leaves its distance behind, where depth is on.
+    fn hides(&mut self, on: bool);
+    /// Whether texels of less than half opacity are left out.
+    fn holes(&mut self, on: bool);
     /// Fog of this colour, as dense as the table says at the distances [`fog_w`]; or none.
     fn fog(&mut self, fog: Option<([u8; 3], &[u8; 64])>);
+    /// Fog of this colour, as dense at each corner as its `a` says. What is mixed by opacity cannot have it.
+    fn fog_by_corner(&mut self, colour: [u8; 3]);
     fn clear(&mut self, colour: [u8; 3]);
     /// A flat, convex polygon inside the picture, in either direction.
     fn polygon(&mut self, corners: &[Vertex]);

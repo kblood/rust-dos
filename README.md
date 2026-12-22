@@ -3,11 +3,16 @@
 Compiles Rust 1.99.0, **with its standard library**, to 32-bit programs for MS-DOS and compatible systems. Each program is
 one `.EXE` with everything inside. Nothing of C, DJGPP or the GPL is linked in.
 
+**To make a 3D game with Bevy for DOS**, take the repository `bevy-retro` too, put it beside this one, and follow its `docs/START.md`:
+one source for DOS, the Amiga and the PC, built with `retro build dos`. This repository holds what is DOS about that: the compiler's
+target, std, the screen, keyboard, mouse, joystick, sound and 3D card, and the build tool.
+
 ![A city district on DOS](docs/pictures/city.png)
 
-*Bevy 0.20.1 moves the cars and people, a software renderer draws. The picture was read back from video memory in DOSBox-X.*
+*`CITY.EXE`, a speed test: Bevy 0.20.1 moves the cars and people, a software renderer draws. The picture was read back from video memory
+in DOSBox-X.*
 
-- [docs/STUDY.md](docs/STUDY.md): how much of Bevy and of our game can follow, and on which machines
+- [docs/STUDY.md](docs/STUDY.md): how much of Bevy can follow, and on which machines
 - [docs/SPEED.md](docs/SPEED.md): where the time of a picture goes, and what would make it faster
 - [docs/GLIDE.md](docs/GLIDE.md): drawing with a Glide 2.x card
 - [docs/MISTER.md](docs/MISTER.md): the disk that tests all programs by itself on MiSTer's 486 cores
@@ -80,7 +85,11 @@ Without std: `#![no_std]`, `#![no_main]`, and `dos_rt::no_std_program!();`. See 
 | Arguments, environment, exit codes | |
 | Panic messages (exit code 101), a register report after a CPU fault (134) | Panics cannot be caught; the program ends |
 
-`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks, ET4000), the keyboard and the mouse.
+`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks, ET4000), the keyboard, the mouse, the joystick
+and four voices on an AdLib or Sound Blaster. `crates/retro-dos` joins them to bevy-retro, `crates/retro-glide` draws its scenes with a
+Glide 2.x card.
+
+`game/` is a port of our own larger game that was begun and is **paused**: it compiles, and nothing here depends on it.
 
 For programs that come from bigger systems, `dos-rt` has two helpers:
 

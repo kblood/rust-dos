@@ -1,14 +1,5 @@
 //! Everything around the compiler. Start it with `cargo xtask <command>` in the root of the repository.
-mod archive;
-mod boot;
-mod build;
-mod disk;
-mod pack;
-mod picture;
-mod run;
-mod setup;
-mod stdsrc;
-mod test;
+use xtask::{archive, boot, build, disk, pack, picture, run, setup, test};
 use std::path::Path;
 use std::time::Duration;
 

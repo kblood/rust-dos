@@ -15,6 +15,12 @@ pub struct Paper {
     texture: Option<Texture>,
     depth: bool,
     blend: bool,
+    hides: bool,
+    holes: bool,
+    /// Fog by the corners.
+    corners: Option<[u8; 3]>,
+    /// As dense as fog gets by a table: 1 is as it should be, and a test can make it wrong.
+    pub fog_strength: f32,
     fog: Option<([u8; 3], [u8; 64])>,
     /// Polygons and pixels since the last `swap`, seen and hidden.
     pub polygons: u32,
@@ -37,6 +43,10 @@ impl Paper {
             texture: None,
             depth: true,
             blend: false,
+            hides: true,
+            holes: false,
+            corners: None,
+            fog_strength: 1.0,
             fog: None,
             polygons: 0,
             painted: 0,
@@ -55,6 +65,7 @@ impl Paper {
         match texture.format {
             Format::Rgb565 => [part(11, 5), part(5, 6), part(0, 5), 1.0],
             Format::Argb4444 => [part(8, 4), part(4, 4), part(0, 4), part(12, 4)],
+            Format::Argb1555 => [part(10, 5), part(5, 5), part(0, 5), part(15, 1)],
         }
     }
     /// Where the halving `edge` lies, in texels.
@@ -92,12 +103,24 @@ impl Card for Paper {
     }
     fn depth(&mut self, on: bool) {
         self.depth = on;
+        self.hides = on;
     }
     fn blend(&mut self, on: bool) {
         self.blend = on;
     }
+    fn hides(&mut self, on: bool) {
+        self.hides = on;
+    }
+    fn holes(&mut self, on: bool) {
+        self.holes = on;
+    }
+    fn fog_by_corner(&mut self, colour: [u8; 3]) {
+        self.fog = None;
+        self.corners = Some(colour);
+    }
     fn fog(&mut self, fog: Option<([u8; 3], &[u8; 64])>) {
         self.fog = fog.map(|(c, t)| (c, *t));
+        self.corners = None;
     }
     fn clear(&mut self, colour: [u8; 3]) {
         self.pixels.fill(colour.map(|c| c as f32));
@@ -155,16 +178,13 @@ impl Paper {
         let mix = |get: fn(&Vertex) -> u32| (0..3).map(|i| shares[i] * f(get(corners[i]))).sum::<f32>();
         let oow = mix(|v| v.oow);
         let deep = 1.0 / oow;
-        if self.depth {
-            if deep.floor() > self.depths[at] {
-                self.hidden += 1;
-                return;
-            }
-            self.depths[at] = deep.floor();
+        if self.depth && deep.floor() > self.depths[at] {
+            self.hidden += 1;
+            return;
         }
-        self.painted += 1;
         let mut colour = [mix(|v| v.r), mix(|v| v.g), mix(|v| v.b)];
-        let mut opaque = mix(|v| v.a) / 255.0;
+        let own = mix(|v| v.a) / 255.0;
+        let mut opaque = own;
         if let Some(texture) = self.texture {
             let (s, t) = (mix(|v| v.units[0][0]) * deep, mix(|v| v.units[0][1]) * deep);
             // How s and t change from pixel to pixel: the slopes of s/w, t/w and 1/w, then the quotient rule.
@@ -181,14 +201,26 @@ impl Paper {
             for (c, t) in colour.iter_mut().zip(texel) {
                 *c *= t;
             }
-            opaque = texel[3];
+            if self.holes && texel[3] < 0.5 {
+                return;
+            }
+            opaque = texel[3] * if self.blend { own } else { 1.0 };
+        }
+        if self.depth && self.hides {
+            self.depths[at] = deep.floor();
+        }
+        self.painted += 1;
+        if let Some(fog) = self.corners {
+            for (c, fog) in colour.iter_mut().zip(fog) {
+                *c += (fog as f32 - *c) * own;
+            }
         }
         if let Some((fog, table)) = &self.fog {
             let w = (deep * 16.0) as u32;
             let i = (0..63).rev().find(|&i| fog_w(i) <= w).unwrap_or(0);
             let (from, to) = (fog_w(i) as f32, fog_w(i + 1) as f32);
             let part = ((w as f32 - from) / (to - from)).clamp(0.0, 1.0);
-            let dense = (table[i] as f32 + part * (table[i + 1] as f32 - table[i] as f32)) / 255.0;
+            let dense = (table[i] as f32 + part * (table[i + 1] as f32 - table[i] as f32)) / 255.0 * self.fog_strength;
             for (c, &fog) in colour.iter_mut().zip(fog) {
                 *c += (fog as f32 - *c) * dense;
             }

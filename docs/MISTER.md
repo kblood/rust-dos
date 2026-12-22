@@ -29,7 +29,7 @@ screen shows the list of exit codes and `RUST-DOS-JOB-FINISHED`.
     grep -a -c RUST-DOS-JOB-FINISHED /media/fat/games/<folder>/<name>.vhd     # 0: not yet
 
 A program that hangs stops everything after it. `OUT/SUMMARY.TXT` then ends with `NAME started:` without an exit code. Allow
-15 minutes; the slowest part is the picture check without FPU. That is a guess.
+15 minutes.
 
 **Results.** Fetch the disk and unpack its folder `OUT` on the PC:
 
@@ -111,10 +111,22 @@ Measured by the bench lane, `I586` programs of 12:53, one run each, pictures a s
 | view 3 | 8.56 | 8.46 | 8.92 |
 | view 4 | 4.87 | 4.24 | 4.78 |
 | view 1, `low` | **12.31** | 11.70 | 12.85 |
+| view 2, `low` | 18.28 | 18.14 | |
+| view 3, `low` | 10.64 | 10.71 | |
 | 640x480 view 1 | 3.96 | 3.89 | 4.11 |
 
 Copying takes 1 to 9 ms a frame, drawing over 90 % of it. `CITY check`: 20 of 20 on all three, also read back from the card at
-640x480. That build's SELFTEST failed in `read_dir`, because it was linked with an outdated std; it is right since.
+640x480. SELFTEST passes 87 of 87 on TetriumDX with all three kinds of program, and 86 of 87 on z486 for the
+reason given above; there `I486SX` passes all 87, as it leaves the FPU alone.
+
+| CITY 320x200 view 1 on TetriumDX | |
+|---|---|
+| `I586` | 7.59 |
+| `I486DX` | 7.55 |
+| `I486SX`, without FPU | 7.45 |
+
+So code ordered for a 486 gains nothing here, and doing without the FPU costs hardly anything as long as the rules are small.
+
 [SPEED.md](SPEED.md) says where the time goes.
 
 ## Files instead of a disk image

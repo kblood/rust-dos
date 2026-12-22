@@ -114,6 +114,8 @@ functions! {
     ColourCombine = "_GRCOLORCOMBINE@20",
     AlphaCombine = "_GRALPHACOMBINE@20",
     AlphaBlend = "_GRALPHABLENDFUNCTION@16",
+    AlphaTest = "_GRALPHATESTFUNCTION@4",
+    AlphaTestValue = "_GRALPHATESTREFERENCEVALUE@4",
     TexCombine = "_GRTEXCOMBINE@28",
     TexFilter = "_GRTEXFILTERMODE@12",
     TexClamp = "_GRTEXCLAMPMODE@12",

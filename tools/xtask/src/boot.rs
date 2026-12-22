@@ -12,6 +12,50 @@ const SYSTEM: [(&str, &str); 4] = [
 ];
 const OURS: [&str; 5] = ["FDCONFIG.SYS", "AUTOEXEC.BAT", "JOB.BAT", "T.BAT", "FREEDOS.TXT"];
 
+/// DOS ends lines with both characters.
+pub fn dos_text(from: &Path) -> Result<String, String> {
+    let text = std::fs::read_to_string(from).map_err(|e| format!("{}: {e}", from.display()))?;
+    Ok(text.replace("\r\n", "\n").replace('\n', "\r\n"))
+}
+
+/// What it takes to start.
+fn system(tools: &Path, stage: &Path) -> Result<(), String> {
+    let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let floppy = setup::freedos(tools)?;
+    let files = disk::files(&std::fs::read(&floppy).map_err(|e| err(&floppy, e))?)?;
+    for (from, to) in SYSTEM {
+        let (_, contents) = files.iter().find(|(name, _)| name == from).ok_or(format!("{from} is not on the FreeDOS floppy"))?;
+        std::fs::write(stage.join(to), contents).map_err(|e| err(stage, e))?;
+    }
+    Ok(())
+}
+
+/// A disk that starts FreeDOS and then this program, with everything that lies beside it.
+pub fn game(repo: &Path, tools: &Path, exe: &Path, out: &Path) -> Result<usize, String> {
+    let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let stage = tools.join("run/boot-game");
+    if stage.exists() {
+        std::fs::remove_dir_all(&stage).map_err(|e| err(&stage, e))?;
+    }
+    std::fs::create_dir_all(&stage).map_err(|e| err(&stage, e))?;
+    system(tools, &stage)?;
+    let folder = exe.parent().ok_or("no folder")?;
+    let beside = std::fs::read_dir(folder).map_err(|e| err(folder, e))?.filter_map(|f| Some(f.ok()?.path()));
+    let beside = beside.filter(|f| f.is_file() && f.extension().is_none_or(|e| !e.eq_ignore_ascii_case("vhd")));
+    let boot = repo.join("tools/boot");
+    for from in beside {
+        let to = stage.join(from.file_name().ok_or("no name")?);
+        std::fs::copy(&from, to).map_err(|e| err(&from, e))?;
+    }
+    for name in ["FDCONFIG.SYS", "FREEDOS.TXT"] {
+        std::fs::write(stage.join(name), dos_text(&boot.join(name))?).map_err(|e| err(&stage, e))?;
+    }
+    let name = exe.file_name().ok_or("no name")?.to_string_lossy();
+    let start = format!("@echo off\r\nset PATH=C:\\\r\nset STDERR=OUT\r\nC:\r\ncd \\\r\n{name}\r\n");
+    std::fs::write(stage.join("AUTOEXEC.BAT"), start).map_err(|e| err(&stage, e))?;
+    disk::image(&stage, out)
+}
+
 /// `dist`: the programs. `job`: takes the place of our own `JOB.BAT`. `with`: more files for the root folder.
 pub fn image(repo: &Path, tools: &Path, dist: &Path, job: Option<&Path>, with: &[&str], out: &Path) -> Result<usize, String> {
     let err = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
@@ -22,18 +66,11 @@ pub fn image(repo: &Path, tools: &Path, dist: &Path, job: Option<&Path>, with: &
     let copy = |from: &Path, to: &Path| std::fs::copy(from, to).map(drop).map_err(|e| err(from, e));
     // An empty folder for the results.
     std::fs::create_dir_all(stage.join("OUT")).map_err(|e| err(&stage, e))?;
-    let floppy = setup::freedos(tools)?;
-    let files = disk::files(&std::fs::read(&floppy).map_err(|e| err(&floppy, e))?)?;
-    for (from, to) in SYSTEM {
-        let (_, contents) = files.iter().find(|(name, _)| name == from).ok_or(format!("{from} is not on the FreeDOS floppy"))?;
-        std::fs::write(stage.join(to), contents).map_err(|e| err(&stage, e))?;
-    }
+    system(tools, &stage)?;
     for name in OURS {
         let from = repo.join("tools/boot").join(name);
         let from = job.filter(|_| name == "JOB.BAT").unwrap_or(&from);
-        // DOS ends lines with both characters.
-        let text = std::fs::read_to_string(from).map_err(|e| err(from, e))?.replace("\r\n", "\n").replace('\n', "\r\n");
-        std::fs::write(stage.join(name), text).map_err(|e| err(&stage, e))?;
+        std::fs::write(stage.join(name), dos_text(from)?).map_err(|e| err(&stage, e))?;
     }
     for name in with {
         let from = Path::new(name);

@@ -1,0 +1,23 @@
+# What bevy-retro asks of a machine, on MS-DOS. `bevy-retro/PLATFORM.md` says why it is called this. The repository bevy-retro lies
+# beside this one.
+[package]
+name = "retro-machine"
+description = "Bevy games on MS-DOS: screen, 3D card, keyboard, mouse, joystick, sound and files"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+dos = { path = "../dos" }
+dos-rt = { path = "../dos-rt" }
+dos-getrandom = { path = "../../bevy/dos-getrandom" }
+glide = { path = "../glide" }
+retro-glide = { path = "../retro-glide" }
+retro-draw = { path = "../../../bevy-retro/crates/draw" }
+retro-platform = { path = "../../../bevy-retro/crates/platform" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("dos"))'] }
+
+[workspace]

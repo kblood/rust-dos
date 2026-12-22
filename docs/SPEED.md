@@ -1,10 +1,13 @@
 # Where the time of a picture goes
 
-The goal is 10 pictures a second at 320x200 on TetriumDX (75 MHz) in the street views 1 to 3, with the game's rules running.
+This is about `CITY.EXE`, the speed test. What a scene of bevy-retro costs stands in that repository's `docs/SPEED.md`.
+
+The goal was 10 pictures a second at 320x200 on TetriumDX (75 MHz) in the street views 1 to 3, with the rules of our own game running. That
+port is **paused**; the counts of the drawing stay useful.
 
 **Short answer.** The time goes into instructions, not into waiting for memory: smaller textures would gain next to nothing. The
-renderer's own `low` setting reaches 12.3 pictures a second in view 1 (measured) *without the rules*; about 18 and 10.6 are expected in views 2 and 3.
-The rules are the larger problem: they need about 250 ms a step on this processor today, and have to come down to a quarter of that.
+renderer's own `low` setting reaches 12.3 pictures a second in view 1, 18.3 in view 2 and 10.6 in view 3 (measured) *without the rules*.
+The rules are the larger problem: they need about 250 ms a step on this processor (estimate).
 
 ## How it was counted
 
@@ -20,7 +23,7 @@ documents give for each kind, and models its data cache (32 KB, 8 ways, lines of
 | Difference: Bevy, finding, copying | 11 ms | 9 ms | 12 ms | 13 ms |
 | `low`: cycles, million | 5.39 | 3.47 | 6.19 | |
 | `low`: expected from this, pictures a second | 12.0 | 18 | 10.6 | |
-| `low`: **measured** | 12.3 | | | |
+| `low`: **measured** | 12.3 | 18.3 | 10.6 | |
 
 In view 1 the drawing alone was measured too: 118.6 ms, against 121 counted. So the count can be trusted to a few per cent. In view 1 about 3,100 lines are
 missed in the cache, some 2 % of the time.
@@ -50,7 +53,7 @@ Together perhaps 1.2 to 1.5 million cycles in view 1: 16 to 20 ms of 132. These 
 Not worth it: smaller textures. Not needed for 10 pictures a second: fewer colours or a smaller picture. `low` (320 m instead of 640, small things
 at half the distance) is the only cut in what one sees that the goal asks for.
 
-## The rules
+## The rules (paused)
 
 The study of the Amiga lane counts about 7 million PC instructions for one step with the low setting. On TetriumDX
 that is, as an estimate:

@@ -1,4 +1,4 @@
-# How much of Bevy and of our game can follow to DOS
+# How much of Bevy can follow to DOS
 
 2026-12-22. Rust 1.99.0, Bevy 0.20.1. Three words are used strictly:
 
@@ -6,15 +6,19 @@
 - **counted**: instructions per frame, from an emulator with a fixed instruction rate. This does not depend on the PC.
 - **estimate**: worked out from those and from typical figures for old processors.
 
-Later, another lane ran the programs on two 486 processors rebuilt in an FPGA (MiSTer). Those figures are marked **FPGA**. No old PC was used.
+Later, another lane ran the programs on 486 processors rebuilt in an FPGA (MiSTer). Those figures are marked **FPGA**. No old PC was used.
+
+**What came of it**: the kit `bevy-retro`, with which small 3D games made with Bevy build for DOS from ordinary Bevy source. The port of our own
+large game, which this study began with, is **paused**; what is said about it below stays as it was found.
 
 ## Short answer
 
 1. **Rust with std works on DOS**, from a 386 without FPU upwards.
 2. **Bevy without its renderer works on DOS, unchanged from crates.io**: entities, schedules, states, time, transforms, input.
 3. **Our whole game compiles, links and starts as a DOS program** with a stand-in for Bevy's renderer. It has not been played
-   there: it looks for its asset files, whose names DOS cannot hold, and it loads the city on threads.
-4. **Bevy's own renderer cannot follow.** It needs wgpu, and wgpu needs Vulkan, DirectX 12, Metal, OpenGL or WebGPU.
+   there, and that work is paused.
+4. **Bevy's own renderer cannot follow.** It needs wgpu, and wgpu needs Vulkan, DirectX 12, Metal, OpenGL or WebGPU. `bevy-retro` draws
+   in its place, for games that use Bevy's core and no shaders of their own.
 5. Bevy's bookkeeping is a small part of the cost. **Drawing decides** which machine is enough.
 6. Realistic aim: a city district at a playable rate on a **fast Pentium or Pentium II**, by software or with a 3D card. A fast 486
    with FPU draws it 5 to 14 times a second (**FPGA**), without the real game's rules, which are the larger problem there.
@@ -68,7 +72,7 @@ The Amiga study (`amiga/` in OpenCityBevy) already has a neutral renderer. DOS u
 |---|---|---|
 | `front` | decides what is seen, nearest first; knows no pixels | runs unchanged |
 | `soft` | draws 8-bit pixels into memory, each pixel once | runs unchanged; `crates/dos` copies them to the VGA or VESA card |
-| `gl`, the trait `Gl`: `texture`, `vertices`, `begin`, `depth`, `skin`, `model`, `quads`, `end` and a few for overlays | hands the same city to a 3D card | `bevy/glide` implements it for a Glide 2.x card, see [GLIDE.md](GLIDE.md). Right in pictures with a card made of Rust on a PC; **not run on a real card** |
+| `gl`, the trait `Gl`: `texture`, `vertices`, `begin`, `depth`, `skin`, `model`, `quads`, `end` and a few for overlays | hands the same city to a 3D card | `bevy/glide` implements it for a Glide 2.x card, see [GLIDE.md](GLIDE.md). `crates/retro-glide` does the same for bevy-retro's scenes |
 
 `CITY.EXE` proves the first two: the unchanged Amiga renderer and city file, while Bevy moves 672 cars and people as entities.
 It writes to a plain 8-bit pixel buffer; DOS keeps only the few lines that copy the buffer to the card. `CITY check` draws twenty
@@ -110,7 +114,7 @@ million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.3
 |---|---|
 | **Software, 320x200 in 256 colours** (mode 13h) | works on every VGA card. Done |
 | **Software, 640x480 in 256 colours** (VESA) | works, with a linear frame buffer or in banks. Done |
-| **3dfx Glide 2.x** | the best real gain: the card fills pixels, the processor only places corners. Written: our programs load the card's own driver, `GLIDE2X.OVL`, when they run, so nothing of Glide is linked in ([GLIDE.md](GLIDE.md)). **Not run on a card yet** |
+| **3dfx Glide 2.x** | the best real gain: the card fills pixels, the processor only places corners. Written: our programs load the card's own driver, `GLIDE2X.OVL`, when they run, so nothing of Glide is linked in ([GLIDE.md](GLIDE.md)) |
 | Other 3D cards of the time (S3 ViRGE, ATI Rage, Matrox) | each needs its own driver under DOS, and most are slower than good software drawing. Not worth it |
 | VESA with 16 or 24 bits per pixel | possible, two to four times the memory traffic, no gain for these textures |
 | wgpu | no DOS back end, and none in sight |
@@ -168,19 +172,20 @@ Two newer cores have an FPU. **FPGA**, pictures a second, one run each:
 | ao486 TetriumDX, 75 MHz | 7.6 | 14.4 | 8.6 | 4.9 |
 | z486, 85 MHz | 7.1 | 14.1 | 8.5 | 4.2 |
 
+Code made for a 486 is no faster there. View 1 on TetriumDX, one run each: `i586-dos` 7.59, `i486dx-dos` 7.55, `i486sx-dos` 7.45, whose floats
+are software. The drawing uses whole numbers only, and Bevy's part is small. The self-test passed with all three.
+
 They are 486s: no `CMPXCHG8B`, `RDTSC` or `CMOV`, and z486 has no `CPUID` either. Our `i586-dos` programs hold none of these.
 
 ## Not tested
 
-- Any old PC, real graphics card, keyboard or mouse. Plain ao486.
+- Any old PC, keyboard, mouse, joystick or sound chip. Plain ao486.
 - Movement of the mouse; only that a driver is found or missing.
-- Sound. Nothing is written for it. A Sound Blaster needs an interrupt and a DMA buffer below 16 MB; both are possible through DPMI.
-- A 3D card, real or emulated.
+- Sampled sound. Only the four voices of an OPL2 are written. A Sound Blaster's samples need an interrupt and a DMA buffer below 16 MB; both
+  are possible through DPMI.
 - Windows 9x, OS/2, or a DPMI host other than CWSDPMI.
 - Playing our game on DOS.
 
 ## Next step
 
-Play our game's rules on DOS without a picture: pack the assets into one file, run the six loading threads in turn (both help the
-Amiga as well), then compare its `--headless` summary with the PC's. After that, a Glide back end behind the `Gl` trait, first
-against DOSBox-X's emulated Voodoo.
+A real Pentium with a real card. For the kit: sampled sound, and textures and polygons for each picture counted on more than one game.

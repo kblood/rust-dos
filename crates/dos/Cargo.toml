@@ -1,6 +1,6 @@
 [package]
 name = "dos"
-description = "VGA and VESA screens, keyboard and mouse for Rust programs on MS-DOS"
+description = "Screens, keyboard, mouse, joystick and sound chip for Rust programs on MS-DOS"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"

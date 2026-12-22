@@ -51,6 +51,8 @@ pub struct Glide {
     /// The first words of the driver's answer about the hardware: number of cards, type, and for the usual types frame
     /// memory in MB, revision, texture units, whether two cards share the lines.
     pub hardware: [u32; 6],
+    textured: bool,
+    mixed: bool,
 }
 
 const SIZES: [((u32, u32), u32); 7] =
@@ -87,6 +89,7 @@ fn code(format: Format) -> u32 {
     match format {
         Format::Rgb565 => 0xA,
         Format::Argb4444 => 0xC,
+        Format::Argb1555 => 0xB,
     }
 }
 fn colour([r, g, b]: [u8; 3]) -> u32 {
@@ -141,12 +144,14 @@ impl Glide {
                 (F::TexCombine, &[0, 1, 0, 1, 0, 0, 0]),
                 (F::TexClamp, &[0, 0, 0]),
                 (F::TexMipMap, &[0, 1, 0]),
+                (F::AlphaTestValue, &[127]),
+                (F::AlphaTest, &[7]),
             ] {
                 driver.call(function, arguments);
             }
         }
         let first = std::array::from_fn(|i| hardware[i]);
-        let mut card = Glide { driver, setup, file, hardware: first };
+        let mut card = Glide { driver, setup, file, hardware: first, textured: false, mixed: false };
         card.depth(true);
         card.blend(false);
         card.fog(None);
@@ -163,6 +168,16 @@ impl Glide {
     /// Waits until the card has done everything it was told.
     pub fn finish(&mut self) {
         self.call(F::Idle, &[]);
+    }
+
+    /// Where a pixel's opacity comes from: the texture, times the corners' when it is mixed; or the corners alone.
+    fn opacity(&mut self) {
+        let from = match (self.textured, self.mixed) {
+            (true, false) => [3, 8, 0, 1, 0],
+            (true, true) => [3, 1, 0, 1, 0],
+            _ => [1, 0, 0, 2, 0],
+        };
+        self.call(F::AlphaCombine, &from);
     }
 
     fn info(texture: &Texture) -> [u32; 5] {
@@ -194,13 +209,13 @@ impl Card for Glide {
             self.call(F::TexSource, &[0, t.address, 3, ptr_to_linear(info.as_ptr())]);
             core::hint::black_box(&info);
             self.call(F::TexFilter, &[0, t.smooth as u32, t.smooth as u32]);
-            // Texture times the corners' colour; opacity from the texture.
+            // Texture times the corners' colour.
             self.call(F::ColourCombine, &[3, 1, 0, 1, 0]);
-            self.call(F::AlphaCombine, &[3, 8, 0, 1, 0]);
         } else {
             self.call(F::ColourCombine, &[1, 0, 0, 2, 0]);
-            self.call(F::AlphaCombine, &[1, 0, 0, 2, 0]);
         }
+        self.textured = texture.is_some();
+        self.opacity();
     }
     fn depth(&mut self, on: bool) {
         // Not farther by w is `less or equal`, by 1/z `greater or equal`.
@@ -210,6 +225,15 @@ impl Card for Glide {
     }
     fn blend(&mut self, on: bool) {
         self.call(F::AlphaBlend, &if on { [1, 5, 4, 0] } else { [4, 0, 4, 0] });
+        self.mixed = on;
+        self.opacity();
+    }
+    fn hides(&mut self, on: bool) {
+        self.call(F::DepthMask, &[on as u32]);
+    }
+    fn holes(&mut self, on: bool) {
+        // Greater, or always.
+        self.call(F::AlphaTest, &[if on { 4 } else { 7 }]);
     }
     fn fog(&mut self, fog: Option<([u8; 3], &[u8; 64])>) {
         if let Some((c, table)) = fog {
@@ -217,6 +241,10 @@ impl Card for Glide {
             self.call(F::FogTable, &[ptr_to_linear(table.as_ptr())]);
         }
         self.call(F::FogMode, &[if fog.is_some() { 2 } else { 0 }]);
+    }
+    fn fog_by_corner(&mut self, c: [u8; 3]) {
+        self.call(F::FogColour, &[colour(c)]);
+        self.call(F::FogMode, &[1]);
     }
     fn clear(&mut self, c: [u8; 3]) {
         // The depth is only cleared while it can be written.
