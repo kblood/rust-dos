@@ -19,14 +19,44 @@ const VECTORS: [(u8, &str); 9] = [
 // `__dosrt_crashed` on a spare stack and returns, so the report is written from ordinary program context.
 // Stack in the common part: EBX EAX DS vector | return EIP CS | error EIP CS EFLAGS ESP SS.
 global_asm!(
-    ".irp n, 0x00,0x05,0x06,0x07,0x0A,0x0B,0x0C,0x0D,0x0E",
+    // LLVM may use BSWAP even for a 386, which does not have it: do its work here and go on behind it.
+    // Stack: 8 registers | DS | return EIP CS | error EIP ... `.byte` because `push ds` would push only 16 bits.
+    ".globl __dosrt_fault_0x06",
+    "__dosrt_fault_0x06:",
+    ".byte 0x1E",
+    "pushad",
+    "mov ds, word ptr cs:[__dosrt_ds]",
+    "mov ebx, [esp + 48]",
+    "mov eax, [ebx]",
+    "mov ecx, eax",
+    "and ecx, 0xF8FF",
+    "cmp ecx, 0xC80F",
+    "jne 8f",
+    "movzx eax, ah",
+    "and eax, 7",
+    "neg eax",
+    "mov edx, [esp + eax * 4 + 28]",
+    "xchg dl, dh",
+    "rol edx, 16",
+    "xchg dl, dh",
+    "mov [esp + eax * 4 + 28], edx",
+    "add dword ptr [esp + 48], 2",
+    "popad",
+    ".byte 0x1F",
+    "retf",
+    "8:",
+    "popad",
+    ".byte 0x1F",
+    "push 6",
+    "jmp 9f",
+    ".irp n, 0x00,0x05,0x07,0x0A,0x0B,0x0C,0x0D,0x0E",
     ".globl __dosrt_fault_\\n",
     "__dosrt_fault_\\n:",
     "push \\n",
     "jmp 9f",
     ".endr",
     "9:",
-    "push ds",
+    ".byte 0x1E",
     "push eax",
     "push ebx",
     "mov ds, word ptr cs:[__dosrt_ds]",
@@ -49,7 +79,7 @@ global_asm!(
     "mov [esp + 44], eax",
     "pop ebx",
     "pop eax",
-    "pop ds",
+    ".byte 0x1F",
     "add esp, 4",
     "retf",
     "__dosrt_crashed:",
@@ -110,7 +140,7 @@ extern "C" fn report(regs: &[u32; 8]) -> ! {
     while at >= bottom && at < top && shown < 16 {
         // SAFETY: inside our stack.
         let word = unsafe { (at as *const u32).read_volatile() };
-        if word > start && word < bottom && is_code(word) {
+        if word > start && is_code(word) {
             let _ = write!(out, " {word:X}");
             shown += 1;
         }

@@ -2,7 +2,7 @@
 use core::alloc::{GlobalAlloc, Layout};
 use core::fmt::Write;
 
-struct Heap;
+pub struct Heap;
 // SAFETY: passes the calls on unchanged.
 unsafe impl GlobalAlloc for Heap {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
@@ -15,12 +15,22 @@ unsafe impl GlobalAlloc for Heap {
         unsafe { crate::heap::realloc(p, l.size(), l.align(), n) }
     }
 }
-#[global_allocator]
-static HEAP: Heap = Heap;
 
-#[panic_handler]
-fn panic(info: &core::panic::PanicInfo) -> ! {
+pub fn panicked(info: &core::panic::PanicInfo) -> ! {
     crate::exit::run_cleanups();
     let _ = writeln!(crate::io::Out(2), "{info}");
     crate::exit::exit(101)
+}
+
+/// Once in a `#![no_std]` program: its heap and its panic handler. With std both come from std.
+#[macro_export]
+macro_rules! no_std_program {
+    () => {
+        #[global_allocator]
+        static HEAP: $crate::no_std_program::Heap = $crate::no_std_program::Heap;
+        #[panic_handler]
+        fn panic(info: &core::panic::PanicInfo) -> ! {
+            $crate::no_std_program::panicked(info)
+        }
+    };
 }

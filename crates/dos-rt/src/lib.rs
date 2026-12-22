@@ -15,11 +15,10 @@ pub mod heap;
 pub mod io;
 mod math;
 mod mem;
+pub mod no_std_program;
 pub mod port;
 pub mod start;
 
-#[cfg(feature = "no-std-program")]
-mod no_std_program;
 
 pub use dos::DosError;
 

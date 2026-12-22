@@ -135,6 +135,10 @@ pub unsafe fn real_int(number: u8, regs: &mut RealRegs) -> Result<(), u16> {
 
 /// A block of linear memory: (linear address, handle).
 pub fn alloc_linear(size: u32) -> Option<(u32, u32)> {
+    // CWSDPMI promises any amount and ends the program when the pages run out, so ask first.
+    if size > free_memory() {
+        return None;
+    }
     let mut r = Regs { eax: 0x0501, ebx: size >> 16, ecx: size & 0xFFFF, ..Default::default() };
     // SAFETY: asks for new memory only.
     unsafe { int31(&mut r).ok()? };

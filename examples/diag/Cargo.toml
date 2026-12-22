@@ -1,0 +1,10 @@
+[package]
+name = "diag"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+[target.'cfg(target_os = "dos")'.dependencies]
+dos-rt.workspace = true
+[lints]
+workspace = true

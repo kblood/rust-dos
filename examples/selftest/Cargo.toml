@@ -5,5 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[dependencies]
+# The same program also runs on a PC, where the expected checksums come from.
+[target.'cfg(target_os = "dos")'.dependencies]
 dos-rt.workspace = true
+
+[lints]
+workspace = true

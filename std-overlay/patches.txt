@@ -194,3 +194,10 @@ pub mod os {
         not(target_os = "dos"),
     ),
     unix,
+@@ compiler-builtins/libm/configure.rs
+    let x86_no_sse2 = cfg.target_arch == "x86" && !cfg.target_features.iter().any(|f| f == "sse2");
+====
+    // DOS: without an FPU the x87 versions of floor, ceil, rint and exp quietly return nonsense.
+    let x86_no_sse2 = cfg.target_arch == "x86"
+        && !cfg.target_features.iter().any(|f| f == "sse2")
+        && env::var("CARGO_CFG_TARGET_ABI").as_deref() != Ok("softfloat");

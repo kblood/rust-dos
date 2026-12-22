@@ -8,7 +8,3 @@ publish = false
 
 [dependencies]
 dlmalloc = { version = "0.2.14", default-features = false }
-
-[features]
-# For `#![no_std]` programs: a panic handler and the global allocator. With std both come from std.
-no-std-program = []

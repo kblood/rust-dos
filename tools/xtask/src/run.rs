@@ -49,7 +49,7 @@ pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit
     write("DOSBOX.CNF", conf)?;
     // `IF ERRORLEVEL n` means "n or more" and works in every DOS, unlike %ERRORLEVEL%.
     let ladder: String = (0..256).map(|n| format!("if errorlevel {n} set CODE={n}\r\n")).collect();
-    write("RUN.BAT", format!("@echo off\r\n{command} > OUT.TXT\r\n{ladder}echo CODE %CODE% > CODE.TXT\r\n"))?;
+    write("RUN.BAT", format!("@echo off\r\n{command} > OUT.TXT\r\n{ladder}echo CODE %CODE% > CODE.TXT\r\nif exist SCREEN.EXE SCREEN.EXE > SCREEN.TXT\r\n"))?;
     let start = Instant::now();
     let mut args: Vec<String> = ["-conf", &file("DOSBOX.CNF").to_string_lossy()].map(String::from).into();
     args.extend(["-fastlaunch", "-nomenu", "-nogui", "-nopromptfolder", "-exit"].map(String::from));

@@ -22,10 +22,28 @@ fn main() {
 fn run_one(exe: &Path, args: &[&str]) -> Result<(), String> {
     let tools = PathBuf::from(std::env::var("RUST_DOS_TOOLS").map_err(|_| "RUST_DOS_TOOLS is not set")?);
     let dir = run::stage(&tools.join("run"), &exe.file_stem().unwrap().to_string_lossy(), &[exe.into()])?;
-    let command = [&[exe.file_name().unwrap().to_str().unwrap()], args].concat().join(" ");
+    let quoted = args.iter().map(|a| if a.contains(' ') { format!(" \"{a}\"") } else { format!(" {a}") });
+    let command = exe.file_name().unwrap().to_string_lossy().into_owned() + &quoted.collect::<String>();
     let dosbox = tools.join("emu/dosbox-x/bin/x64/Release SDL2/dosbox-x.exe");
-    let o = run::dosbox(&dosbox, &dir, &command, &run::Machine::default(), Duration::from_secs(20))?;
+    let o = run::dosbox(&dosbox, &dir, &command, &machine()?, Duration::from_secs(60))?;
     print!("{}", o.text);
     println!("[exit code {:?}, {:.1} s in the emulator]", o.code, o.took.as_secs_f32());
     Ok(())
+}
+
+/// `RUST_DOS_CPU=486,nofpu,16mb,cycles=20000`: any of these, in any order.
+fn machine() -> Result<run::Machine, String> {
+    let mut m = run::Machine::default();
+    for part in std::env::var("RUST_DOS_CPU").unwrap_or_default().split(',').filter(|p| !p.is_empty()) {
+        if part == "nofpu" {
+            m.fpu = false;
+        } else if let Some(mb) = part.strip_suffix("mb") {
+            m.memory_mb = mb.parse().map_err(|_| part.to_string())?;
+        } else if let Some(cycles) = part.strip_prefix("cycles=") {
+            m.cycles = cycles.into();
+        } else {
+            m.cpu = part.into();
+        }
+    }
+    Ok(m)
 }
