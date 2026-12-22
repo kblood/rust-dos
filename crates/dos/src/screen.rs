@@ -34,6 +34,12 @@ pub struct Mode {
     /// Bank size and step in bytes, for cards without one.
     bank: (usize, usize),
 }
+impl Mode {
+    /// The same mode without the linear frame buffer, if the card can also show it piece by piece.
+    pub fn in_banks(self) -> Option<Mode> {
+        (self.bank.0 > 0 && self.bank.1 > 0).then_some(Mode { linear: None, ..self })
+    }
+}
 
 pub struct Screen {
     mode: Mode,

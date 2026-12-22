@@ -1,0 +1,2 @@
+[alias]
+xtask = "run --quiet --release --manifest-path tools/xtask/Cargo.toml --"

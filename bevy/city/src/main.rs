@@ -228,4 +228,6 @@ fn report(picture: NonSend<Picture>, run: Res<Run>, movers: Query<&Mover>) {
     println!("mode {:X}h, {}x{}, {} cars and people as Bevy entities", mode.number, mode.width, mode.height, movers.iter().count());
     println!("{} frames in {seconds:.2} s: {:.1} frames a second", run.frames, run.frames as f32 / seconds);
     println!("each frame: Bevy and rules {:.2} ms, finding {:.2} ms, drawing {:.2} ms, copying {:.2} ms", ms(run.rules), ms(picture.spent[0]), ms(picture.spent[1]), ms(picture.spent[2]));
+    let w = &picture.soft.work;
+    println!("last frame: {} faces, {} hidden, {} rows, {} runs, {} pieces, {} textured and {} flat pixels, {} multiplies, {} reciprocals", w.faces, w.hidden, w.rows, w.runs, w.pieces, w.textured, w.flat, w.multiplies, w.reciprocals);
 }

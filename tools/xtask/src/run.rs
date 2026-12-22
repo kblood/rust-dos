@@ -17,10 +17,12 @@ pub struct Machine {
     pub cycles: String,
     pub memory_mb: u32,
     pub fpu: bool,
+    /// DOSBox-X `machine`.
+    pub card: String,
 }
 impl Default for Machine {
     fn default() -> Self {
-        Self { cpu: "pentium".into(), cycles: "max".into(), memory_mb: 64, fpu: true }
+        Self { cpu: "pentium".into(), cycles: "max".into(), memory_mb: 64, fpu: true, card: "svga_s3".into() }
     }
 }
 
@@ -33,7 +35,7 @@ pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit
     let conf = format!(
         "[sdl]\noutput=surface\nfullscreen=false\nautolock=false\nmouse_emulation=never\n\
          [log]\nlogfile={log}\n\
-         [dosbox]\nmemsize={mem}\nmachine=svga_s3\ntitle=rust-dos test\nquit warning=false\nshow advanced options=false\n\
+         [dosbox]\nmemsize={mem}\nmachine={card}\ntitle=rust-dos test\nquit warning=false\nshow advanced options=false\n\
          [cpu]\ncore=auto\nfpu={fpu}\ncputype={cpu}\ncycles={cycles}\n\
          [mixer]\nnosound=true\n[sblaster]\nsbtype=none\n[speaker]\npcspeaker=false\ntandy=off\n[midi]\nmpu401=none\nmididevice=none\n\
          [dos]\nlfn=false\nver=7.1\n\
@@ -41,6 +43,7 @@ pub fn dosbox(dosbox: &Path, dir: &Path, command: &str, machine: &Machine, limit
         log = file("EMULATOR.LOG").display(),
         mem = machine.memory_mb,
         fpu = machine.fpu,
+        card = machine.card,
         cpu = machine.cpu,
         cycles = machine.cycles,
         dir = dir.display(),

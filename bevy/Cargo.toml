@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["first", "render", "dos-bevy", "city"]
+members = ["first", "render", "dos-bevy", "city", "async-io", "dos-getrandom"]
 
 [workspace.package]
 version = "0.1.0"

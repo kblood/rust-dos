@@ -17,6 +17,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "devices"
+version = "0.1.0"
+dependencies = [
+ "dos",
+ "dos-rt",
+]
+
+[[package]]
 name = "diag"
 version = "0.1.0"
 dependencies = [

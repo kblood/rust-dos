@@ -1,0 +1,11 @@
+Each program in this folder starts with CWSDSTUB.EXE, which contains
+CWSDPMI release 7, a DPMI host.
+
+CWSDPMI is Copyright (C) 1995-2010 Charles W Sandmann.
+
+It is passed on here unmodified, with a program appended, as its licence
+allows. You have the right to receive its source code and binary updates.
+They are at:
+
+  https://sandmann.dotster.com/cwsdpmi/
+  https://www.delorie.com/pub/djgpp/current/v2misc/

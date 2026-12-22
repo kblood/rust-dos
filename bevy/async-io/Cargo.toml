@@ -1,0 +1,12 @@
+# Stands in for the real `async-io` in `bevy_asset`, which wants only its `Timer`. The real crate waits on sockets
+# through `polling`, `rustix` and `errno`, and all three refuse DOS. Use it with:
+#
+#   [patch.crates-io]
+#   async-io = { path = "async-io" }
+[package]
+name = "async-io"
+description = "Only `Timer` of the crate of the same name, for systems without sockets"
+version = "2.7.0"
+edition.workspace = true
+license.workspace = true
+publish = false

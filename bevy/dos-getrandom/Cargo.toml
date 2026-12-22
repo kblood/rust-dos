@@ -1,0 +1,10 @@
+# The hook that `getrandom` offers for systems it does not know. Build with `--cfg getrandom_backend="custom"`.
+[package]
+name = "dos-getrandom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+getrandom = { version = "0.4", default-features = false }
