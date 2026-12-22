@@ -65,7 +65,7 @@ fn run_one(tools: &Path, exe: &Path, args: &[&str]) -> Result<(), String> {
     let o = run::dosbox(&setup::dosbox(tools), &dir, &command, &machine()?, Duration::from_secs(limit))?;
     print!("{}", o.text);
     println!("[exit code {:?}, {:.1} s in the emulator]", o.code, o.took.as_secs_f32());
-    Ok(())
+    if o.code.is_none() { Err("the program did not end in time".into()) } else { Ok(()) }
 }
 
 /// `RUST_DOS_CPU=486,nofpu,16mb,cycles=20000`: any of these, in any order.

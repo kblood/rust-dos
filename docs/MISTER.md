@@ -50,6 +50,18 @@ A program that hangs stops everything after it. `OUT/SUMMARY.TXT` then ends with
 
 Each is a file `NAME.TXT`.
 
+**The game Skiff** has its own disk: `cargo xtask boot tools/boot/SKIFF.BAT skiff.vhd SKIFF.EXE`. It plays by itself.
+
+| File in `OUT` | |
+|---|---|
+| `CHECK` | 40 pictures without a screen. `last_picture=88e61ace`, as on the PC |
+| `LOOK` | 500 pictures on the VGA screen: something to look at |
+| `BENCH` | 400 timed pictures at 320x200: `fps`, `ms_draw`, `ms_show` |
+| `BENCHBIG` | 100 at 640x480 |
+
+Beside each `NAME.TXT` is a `NAME.LOG`, with the milliseconds since the start: `started`, `opening the screen`, `screen …`, `first picture
+drawn`, `first picture shown`, the results, `ended`. After a hang its last line tells where. Then type `SKIFF` to play; Esc or Ctrl+C ends.
+
 ## Other work
 
 `JOB.BAT` is a text file, one line for each program: `call T NAME PROGRAM WORDS`. For another list, or more files:
