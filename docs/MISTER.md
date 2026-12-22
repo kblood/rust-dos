@@ -54,7 +54,7 @@ Each is a file `NAME.TXT`.
 
 | File in `OUT` | |
 |---|---|
-| `CHECK` | 40 pictures without a screen. `last_picture=88e61ace`, as on the PC |
+| `CHECK` | 40 pictures without a screen. `last_picture=ca6cd820`, as on the PC |
 | `LOOK` | 500 pictures on the VGA screen: something to look at |
 | `BENCH` | 400 timed pictures at 320x200: `fps`, `ms_draw`, `ms_show` |
 | `BENCHBIG` | 100 at 640x480 |
