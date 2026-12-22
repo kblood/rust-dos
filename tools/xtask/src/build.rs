@@ -1,5 +1,5 @@
 //! Builds every program for every target and packs it into `dist/<target>/<NAME>.EXE`.
-use crate::{pack, setup};
+use crate::{disk, pack, setup};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
@@ -29,10 +29,10 @@ pub const PROGRAMS: [Program; 7] = [
     Program { package: "bevy-city", exe: "CITY", workspace: "bevy" },
 ];
 
-/// Compiler flags every DOS program needs.
+/// Compiler flags every DOS program needs. The last one lets a program supply `getrandom`; see `bevy/dos-getrandom`.
 pub fn rustflags(repo: &Path) -> String {
     // DOS has one thread, so atomics become plain instructions, which a 386 needs.
-    format!("-Clink-arg=-T{}/targets/dos.ld -Cpasses=lower-atomic", slashes(repo))
+    format!("-Clink-arg=-T{}/targets/dos.ld -Cpasses=lower-atomic --cfg getrandom_backend=\"custom\"", slashes(repo))
 }
 pub fn slashes(p: &Path) -> String {
     p.display().to_string().replace('\\', "/")
@@ -84,7 +84,9 @@ pub fn build(repo: &Path, tools: &Path, only: &[&str]) -> Result<(), String> {
             println!("{}/{}.EXE: {} bytes", t.folder, p.exe, pack::pack(&elf(p), &setup::stub(tools), &exe)?);
         }
     }
-    notes(repo, &dist)
+    notes(repo, &dist)?;
+    // Everything as a drive for ao486 or QEMU.
+    disk::image(&dist, &dist.join("rust-dos.vhd")).map(|_| ())
 }
 
 /// Licence texts and checksums that belong to the programs.

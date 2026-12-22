@@ -1,0 +1,32 @@
+# Which Bevy crates compile for DOS. Not a program and not part of `xtask build`; docs/STUDY.md has the result. Run it with
+#   cargo xtask cargo i586-dos --manifest-path bevy/probe/Cargo.toml --keep-going --features data
+#   cargo xtask cargo i586-dos --manifest-path bevy/probe/Cargo.toml --keep-going --features devices
+[package]
+name = "probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+# Crates that hold data and rules and need no graphics card.
+data = [
+    "bevy/bevy_animation", "bevy/bevy_gizmos", "bevy/bevy_gltf", "bevy/bevy_light", "bevy/bevy_material", "bevy/bevy_mikktspace",
+    "bevy/bevy_picking", "bevy/bevy_scene", "bevy/bevy_shader", "bevy/bevy_sprite", "bevy/bevy_text", "bevy/bevy_ui",
+    "bevy/bevy_world_serialization", "bevy/png",
+]
+# Crates that want a graphics card, a window system, a sound system or a game pad driver.
+devices = ["bevy/bevy_render", "bevy/bevy_pbr", "bevy/bevy_winit", "bevy/bevy_audio", "bevy/bevy_gilrs"]
+
+[dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["std"] }
+
+[patch.crates-io]
+async-io = { path = "../async-io" }
+
+# Only whether it compiles counts.
+[profile.release]
+opt-level = 0
+panic = "abort"
+debug = false

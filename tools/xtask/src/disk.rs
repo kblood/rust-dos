@@ -60,7 +60,7 @@ fn raw_entry(name: &[u8], attributes: u8, cluster: u16, size: usize) -> [u8; 32]
     e
 }
 
-/// The contents of `folder`, with its folders one level deep.
+/// The contents of `folder`, with its folders one level deep, but no other disk images.
 pub fn image(folder: &Path, out: &Path) -> Result<usize, String> {
     let mut disk = Disk { bytes: vec![0; TOTAL * SECTOR], next: 2 };
     let b = &mut disk.bytes;
@@ -126,7 +126,8 @@ fn store_file(disk: &mut Disk, path: &Path) -> Result<[u8; 32], String> {
 
 fn listing(folder: &Path) -> Result<Vec<std::path::PathBuf>, String> {
     let read = std::fs::read_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let mut paths: Vec<_> = read.filter_map(|e| Some(e.ok()?.path())).collect();
+    let image = |p: &std::path::PathBuf| p.extension().is_some_and(|e| e == "vhd");
+    let mut paths: Vec<_> = read.filter_map(|e| Some(e.ok()?.path())).filter(|p| !image(p)).collect();
     paths.sort();
     Ok(paths)
 }

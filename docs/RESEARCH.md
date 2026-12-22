@@ -63,16 +63,16 @@ the stub starts the program and is not linked with it. The notice is in [`dist/C
 | E. DOS/32A with a Watcom LE program | **Not tried**, same result as A with a more difficult file format |
 
 The Amiga research came to a different lesson: ports that lasted gave std a small C library and used its Unix layer. DOS is
-small enough that its own layer was less work: about 20 files and 22 small edits to the library, against writing a C library.
+small enough that its own layer was less work: 13 files and 22 small edits to the library, against writing a C library.
 The price is the same check at every Rust update, because the overlay is tied to one version.
 
 ## Testing
 
 | Tool | Version | Licence | Use |
 |---|---|---|---|
-| [DOSBox-X](https://github.com/joncampbell123/dosbox-x) | 2026.12.01, portable | GPL-2.0, a separate program that is never shipped | all runs so far |
-| [FreeDOS](https://www.freedos.org/) | 1.4 | GPL and others, never shipped | see STUDY.md for whether it was run |
-| [QEMU](https://qemu.weilnetz.de/) | 2026-12-18 build | GPL-2.0, never shipped | same |
+| [DOSBox-X](https://github.com/joncampbell123/dosbox-x) | 2026.12.01, portable | GPL-2.0, a separate program that is never shipped | `cargo xtask test` |
+| [FreeDOS](https://www.freedos.org/) | 1.4 | GPL and others, never shipped | a second DOS, `tools/freedos/qemu.py`; the self-test passes there too |
+| [QEMU](https://qemu.weilnetz.de/) | 2026-12-18 build | GPL-2.0, never shipped | runs FreeDOS, at a fixed instruction rate, which gives the counts in STUDY.md |
 
 ## 3dfx Glide
 

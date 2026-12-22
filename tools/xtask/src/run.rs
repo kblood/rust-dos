@@ -120,7 +120,6 @@ mod hidden {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn CreateDesktopW(name: *const u16, device: usize, mode: usize, flags: u32, access: u32, sa: usize) -> usize;
-        fn CloseDesktop(desktop: usize) -> i32;
     }
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -155,9 +154,16 @@ mod hidden {
         const FLAGS: u32 = 0x0800_0000 | 0x4000 | 0x400; // no console window, below normal, Unicode environment
         // SAFETY: plain Win32 calls with buffers that outlive them.
         unsafe {
-            let desktop = CreateDesktopW(desktop_name.as_ptr(), 0, 0, 0, GENERIC_ALL, 0);
-            if desktop == 0 {
-                return Err("CreateDesktop failed; refusing to start the emulator on the visible desktop".into());
+            // One for all emulators of this process, because Windows has room for only a few. It goes when we go.
+            static DESKTOP: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+            {
+                let mut desktop = DESKTOP.lock().unwrap();
+                if *desktop == 0 {
+                    *desktop = CreateDesktopW(desktop_name.as_ptr(), 0, 0, 0, GENERIC_ALL, 0);
+                }
+                if *desktop == 0 {
+                    return Err("CreateDesktop failed; refusing to start the emulator on the visible desktop".into());
+                }
             }
             let si = StartupInfo {
                 cb: size_of::<StartupInfo>() as u32,
@@ -181,7 +187,6 @@ mod hidden {
                 CloseHandle(pi.process);
                 CloseHandle(pi.thread);
             }
-            CloseDesktop(desktop);
             if ok == 0 { Err(format!("cannot start {}", program.display())) } else { Ok(()) }
         }
     }
