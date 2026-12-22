@@ -28,6 +28,13 @@ const FREEDOS: Download = Download {
     sha256: "45b1fa7c52dd996c3bfa5e352ffcd410781b952a6ad629f15a4c9ec4bbaefc5a",
 };
 
+/// CuteMouse 2.1, the mouse driver of FreeDOS 1.4.
+const CTMOUSE: Download = Download {
+    name: "ctmouse",
+    from: &["https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4/base/ctmouse.zip"],
+    sha256: "fd47069fb3d9559604dcaef34ca4f3705a7f2f2cff3e4b205e361b79f10a8200",
+};
+
 /// `RUST_DOS_TOOLS`, else the path in `tools-dir.txt`, else `.tools` in the repository.
 pub fn tools_dir(repo: &Path) -> PathBuf {
     let named = std::env::var("RUST_DOS_TOOLS").ok().or_else(|| std::fs::read_to_string(repo.join("tools-dir.txt")).ok());
@@ -44,6 +51,11 @@ pub fn stub(tools: &Path) -> PathBuf {
 pub fn freedos(tools: &Path) -> Result<PathBuf, String> {
     fetch(&FREEDOS, tools)?;
     Ok(tools.join("emu/freedos14/144m/x86BOOT.img"))
+}
+/// A mouse driver for DOS, fetched when first asked for.
+pub fn mouse(tools: &Path) -> Result<PathBuf, String> {
+    fetch(&CTMOUSE, tools)?;
+    Ok(tools.join("emu/ctmouse/BIN/CTMOUSE.EXE"))
 }
 /// The portable build on Windows; elsewhere whatever `dosbox-x` is on the path.
 pub fn dosbox(tools: &Path) -> PathBuf {

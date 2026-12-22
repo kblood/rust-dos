@@ -50,8 +50,14 @@ pub fn game(repo: &Path, tools: &Path, exe: &Path, out: &Path) -> Result<usize, 
     for name in ["FDCONFIG.SYS", "FREEDOS.TXT"] {
         std::fs::write(stage.join(name), dos_text(&boot.join(name))?).map_err(|e| err(&stage, e))?;
     }
+    // A game can be played without a mouse.
+    let mouse = setup::mouse(tools).and_then(|from| std::fs::copy(&from, stage.join("CTMOUSE.EXE")).map_err(|e| err(&from, e)));
+    if let Err(e) = &mouse {
+        println!("no mouse driver on the disk: {e}");
+    }
+    let mouse = if mouse.is_ok() { "CTMOUSE\r\n" } else { "" };
     let name = exe.file_name().ok_or("no name")?.to_string_lossy();
-    let start = format!("@echo off\r\nset PATH=C:\\\r\nset STDERR=OUT\r\nC:\r\ncd \\\r\n{name}\r\n");
+    let start = format!("@echo off\r\nset PATH=C:\\\r\nset STDERR=OUT\r\nC:\r\ncd \\\r\n{mouse}{name}\r\n");
     std::fs::write(stage.join("AUTOEXEC.BAT"), start).map_err(|e| err(&stage, e))?;
     disk::image(&stage, out)
 }

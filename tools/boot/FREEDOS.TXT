@@ -1,5 +1,6 @@
 KERNEL.SYS, COMMAND.COM, MEM.EXE and FDAPM.COM are parts of FreeDOS 1.4
-(April 2025), unchanged, from its boot floppy. They are under the GNU General
+(April 2025), unchanged, from its boot floppy; CTMOUSE.EXE, if it is here, is the
+mouse driver CuteMouse 2.1 from the same FreeDOS. They are under the GNU General
 Public License, version 2 or later. They stand beside the other programs on
 this disk and are no part of them.
 
