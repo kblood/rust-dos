@@ -1,6 +1,8 @@
 """Counts one picture of the renderer, instruction by instruction, with TetriumDX's published costs and a simulated data cache.
 
-python -I count.py <count.elf> <folder with unicorn and capstone> [view 1-5] [low] [WIDTHxHEIGHT] [top N]
+python -I count.py <count.elf> <folder with unicorn and capstone> [view 1-5] [low] [tape] [WIDTHxHEIGHT] [top N] [asm FILE]
+
+`tape`: the program is `tape`, the last picture of a tape, instead of `count`, a view of the city.
 
 What comes out are counts, not times of this PC. Cycles use the table in Tetrium's README: 1 for most instructions, 4 for a
 multiply, 8 for a jump that goes another way than the last time. Misses are of a 32 KB cache, 8 ways, lines of 128 bytes.
@@ -14,10 +16,10 @@ import capstone
 from capstone import x86_const as X
 
 VIEWS = [((120.0, 3.2, 251.0), 84, 2, 0), ((300.0, 5.5, 262.0), 48, 8, 0), ((322.0, 1.7, 252.0), 306, -18, 0), ((60.0, 96.0, 40.0), 42, 22, 0), ((336.0, 9.0, 246.0), 302, -6, 1)]
-view = next((int(w) for w in words if w in "12345"), 1)
+view = next((int(w) for w in words if w in tuple("12345")), 1)
 size = next((tuple(map(int, w.split("x"))) for w in words if "x" in w), (320, 200))
 top = int(words[words.index("top") + 1]) if "top" in words else 25
-low = "low" in words
+low, tape = "low" in words, "tape" in words
 data = open(elf, "rb").read()
 u32 = lambda at: struct.unpack_from("<I", data, at)[0]
 u16 = lambda at: struct.unpack_from("<H", data, at)[0]
@@ -104,7 +106,18 @@ for at, n in blocks.items():
         kinds[i.mnemonic] += n
     cycles[ins[-1].address] += 8 * wrong[at]
 total, cyc, miss = sum(count.values()), sum(cycles.values()), sum(misses.values())
-print(f"view {view} {size[0]}x{size[1]}{' low' if low else ''}: crc {zlib.crc32(picture):08x}, {total:,} instructions, {cyc:,.0f} cycles without misses ({8 * sum(wrong.values()):,} for {sum(wrong.values()):,} jumps guessed wrong), {sum(reads.values()):,} reads, {sum(writes.values()):,} writes, {miss:,} missed lines")
+print(f"{'tape' if tape else f'view {view}'} {size[0]}x{size[1]}{' low' if low else ''}: crc {zlib.crc32(picture):08x}, {total:,} instructions, {cyc:,.0f} cycles without misses ({8 * sum(wrong.values()):,} for {sum(wrong.values()):,} jumps guessed wrong), {sum(reads.values()):,} reads, {sum(writes.values()):,} writes, {miss:,} missed lines")
+if "asm" in words:
+    # Every instruction that ran, with how often and at what cost.
+    starts = sorted((v, k) for k, v in symbols.items() if v)
+    with open(words[words.index("asm") + 1], "w") as listing:
+        import bisect
+        last = None
+        for at in sorted(blocks):
+            for i in cs.disasm(bytes(uc.mem_read(at, code[at])), at):
+                name = starts[bisect.bisect_right(starts, (i.address, "~")) - 1][1]
+                if name != last: print(f"\n{name}", file=listing); last = name
+                print(f"{count[i.address]:8} {cycles[i.address]:9.0f} {i.address:x} {i.mnemonic} {i.op_str}", file=listing)
 print("most used:", ", ".join(f"{k} {v:,}" for k, v in kinds.most_common(14)))
 
 where = sorted(count)
@@ -128,13 +141,13 @@ by_block_miss = collections.Counter()
 for (b, _), n in misses.items(): by_block_miss[b] += n
 def own(chain):
     for n, p in chain:
-        if p.split(":")[0] in ("soft.rs", "front.rs", "main.rs", "city.rs", "fixed.rs"): return n, p
+        if p.split(":")[0] in ("soft.rs", "front.rs", "main.rs", "city.rs", "fixed.rs", "turn.rs", "num.rs", "light.rs", "tape.rs"): return n, p
     return chain[-1] if chain else ("?", "?")
 for a in where:
     c = chains.get(a) or [("?", "?")]
     n, p = own(c)
     outer = next((q for m, q in reversed(c) if q.startswith("soft.rs") or q.startswith("front.rs")), p)
-    named = "/".join(dict.fromkeys(plain(m) for m, q in c if q.split(":")[0] in ("soft.rs", "front.rs", "fixed.rs")))
+    named = "/".join(dict.fromkeys(plain(m) for m, q in c if q.split(":")[0] in ("soft.rs", "front.rs", "fixed.rs", "turn.rs", "light.rs")))
     for table, key in ((inner, named[:110]), (lines_, p)):
         table[key][0] += count[a]; table[key][1] += cycles[a]
         if a in blocks: table[key][2] += by_block_miss[a]
