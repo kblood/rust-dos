@@ -4,6 +4,7 @@ pub mod boot;
 pub mod build;
 pub mod disk;
 pub mod game;
+pub mod names;
 pub mod pack;
 pub mod picture;
 pub mod run;

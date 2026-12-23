@@ -37,3 +37,8 @@ jobs:
           cargo xtask pack .tools/target-i586-dos/i586-dos/release/selftest.elf SELFTEST.EXE
           cargo xtask run SELFTEST.EXE | tee selftest.txt
           grep -F "[exit code Some(0)," selftest.txt
+      # Neither the runner's home nor its work folder: on another PC they would tell a person's name.
+      - name: No folder of the builder in it
+        run: |
+          test -s SELFTEST.EXE
+          if grep -aoE 'runneradmin|[A-Za-z]:[\\/]+(a|Users)[\\/][^[:cntrl:]]{0,60}' SELFTEST.EXE | sort | uniq -c | sort -rn | head -5 | sed 's/^/::error::/' | grep .; then exit 1; fi

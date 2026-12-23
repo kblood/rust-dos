@@ -1,5 +1,5 @@
 //! Builds every program for every target and packs it into `dist/<target>/<NAME>.EXE`.
-use crate::{boot, pack, setup};
+use crate::{boot, names, pack, setup};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
@@ -32,9 +32,12 @@ pub const PROGRAMS: [Program; 8] = [
 ];
 
 /// Compiler flags every DOS program needs. The last one lets a program supply `getrandom`; see `bevy/dos-getrandom`.
-pub fn rustflags(repo: &Path) -> String {
+pub fn rustflags(repo: &Path, tools: &Path) -> Vec<String> {
+    let mut all = vec![format!("-Clink-arg=-T{}/targets/dos.ld", slashes(repo))];
     // DOS has one thread, so atomics become plain instructions, which a 386 needs.
-    format!("-Clink-arg=-T{}/targets/dos.ld -Cpasses=lower-atomic --cfg getrandom_backend=\"custom\"", slashes(repo))
+    all.extend(["-Cpasses=lower-atomic".into(), "--cfg=getrandom_backend=\"custom\"".into()]);
+    all.extend(names::flags(names::common(repo, tools)));
+    all
 }
 pub fn slashes(p: &Path) -> String {
     p.display().to_string().replace('\\', "/")
@@ -47,7 +50,7 @@ pub fn cargo(repo: &Path, tools: &Path, target: &str, words: &[&str]) -> Result<
     c.args(["--target", &format!("{}/targets/{target}.json", slashes(repo)), "-Zjson-target-spec"]);
     c.args(["-Zbuild-std=std,panic_abort", "-Zbuild-std-features=compiler-builtins-mem"]);
     c.env("RUSTC_BOOTSTRAP", "1")
-        .env("RUSTFLAGS", rustflags(repo))
+        .env("CARGO_ENCODED_RUSTFLAGS", rustflags(repo, tools).join("\x1f"))
         .env("__CARGO_TESTS_ONLY_SRC_ROOT", tools.join("std-src/library"))
         // For programs that say what they were built for.
         .env("RUST_DOS_TARGET", target)
@@ -96,6 +99,7 @@ pub fn build(repo: &Path, tools: &Path, only: &[&str]) -> Result<(), String> {
         for p in &PROGRAMS {
             let exe = folder.join(p.exe).with_extension("EXE");
             println!("{}/{}.EXE: {} bytes", t.folder, p.exe, pack::pack(&elf(p), &setup::stub(tools), &exe)?);
+            names::check(&exe, names::common(repo, tools).into_iter().map(|(folder, _)| folder))?;
         }
     }
     notes(repo, &dist)?;

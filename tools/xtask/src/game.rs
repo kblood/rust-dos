@@ -1,5 +1,5 @@
 //! A game made with bevy-retro, from its folder to a folder for a DOS disk.
-use crate::{archive, boot, build, pack, run, setup};
+use crate::{archive, boot, build, names, pack, run, setup};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -49,6 +49,15 @@ fn without_machine(lock: &str) -> String {
     lock.split("[[package]]\n").filter(keep).collect::<Vec<_>>().join("[[package]]\n")
 }
 
+/// The game's own packages and others that lie in a folder of their own, the kit's for example.
+fn local(repo: &Path, tools: &Path, target: &str, words: &[&str]) -> Result<Vec<(String, names::Folder)>, String> {
+    let mut c = setup::rust(tools, "cargo");
+    c.args(["tree", "--quiet", "--edges", "normal", "--prefix", "none", "--format", "{p}", "-Zjson-target-spec"]);
+    c.args(["--target", &format!("{}/targets/{target}.json", build::slashes(repo))]).args(words).env("RUSTC_BOOTSTRAP", "1");
+    let o = c.output().map_err(|e| format!("cargo tree: {e}"))?;
+    if o.status.success() { Ok(names::local(&String::from_utf8_lossy(&o.stdout))) } else { Err(String::from_utf8_lossy(&o.stderr).into_owned()) }
+}
+
 /// `cpu`: `i586`, `i486dx`, `i486sx` or `i386`. Returns the program.
 pub fn build(repo: &Path, tools: &Path, folder: &Path, out: &Path, cpu: &str) -> Result<PathBuf, String> {
     let target = build::TARGETS.iter().find(|t| t.folder == cpu).ok_or(format!("--cpu {cpu}: there are i586, i486dx, i486sx and i386"))?;
@@ -74,11 +83,21 @@ pub fn build(repo: &Path, tools: &Path, folder: &Path, out: &Path, cpu: &str) ->
     if time(&elf) < time(&repo.join("targets/dos.ld")) {
         _ = std::fs::remove_file(&elf);
     }
-    build::cargo(repo, tools, target.name, &["--manifest-path", &manifest, "-p", &game.package, "--config", &machine, "--config", &ours])?;
+    let mut words = vec!["--manifest-path", &manifest, "-p", &game.package, "--config", &machine, "--config", &ours];
+    let common = names::common(repo, tools);
+    let mut local = local(repo, tools, target.name, &words)?;
+    local.retain(|(_, (folder, _))| !common.iter().any(|(c, _)| folder.starts_with(c)));
+    // Only for the package itself: a flag for all would compile Bevy again for every other game.
+    let short = |(package, folder): &(String, names::Folder)| format!("profile.release.package.{package:?}.rustflags={:?}", names::flags(vec![folder.clone()]));
+    let short: Vec<String> = local.iter().map(short).collect();
+    words.push("-Zprofile-rustflags");
+    words.extend(short.iter().flat_map(|s| ["--config", s]));
+    build::cargo(repo, tools, target.name, &words)?;
 
     std::fs::create_dir_all(out).map_err(|e| err(out, e))?;
     let exe = out.join(&game.exe).with_extension("EXE");
     println!("{}: {} bytes", exe.display(), pack::pack(&elf, &setup::stub(tools), &exe)?);
+    names::check(&exe, common.into_iter().chain(local.into_iter().map(|(_, folder)| folder)).map(|(folder, _)| folder))?;
     let assets = folder.join("assets");
     if assets.is_dir() {
         let file = out.join("ASSETS.DAT");
