@@ -10,8 +10,8 @@ pub struct Target {
 }
 pub const TARGETS: [Target; 4] = [
     Target { name: "i586-dos", folder: "i586" },
-    Target { name: "i486dx-dos", folder: "i486dx" },
-    Target { name: "i486sx-dos", folder: "i486sx" },
+    Target { name: "i386-486dx-dos", folder: "i486dx" },
+    Target { name: "i386-486sx-dos", folder: "i486sx" },
     Target { name: "i386-dos", folder: "i386" },
 ];
 pub struct Program {
@@ -149,4 +149,11 @@ fn notes(repo: &Path, dist: &Path) -> Result<(), String> {
         }
     }
     std::fs::write(dist.join("SHA256.TXT"), sums).map_err(err)
+}
+
+/// Some build scripts, blake3's for one, know the processor only by the first word of the target's name.
+#[test]
+fn build_scripts_know_the_processor() {
+    let known = ["i386", "i586", "i686"];
+    assert!(TARGETS.iter().all(|t| t.name.split('-').next().is_some_and(|first| known.contains(&first))));
 }

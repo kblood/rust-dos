@@ -2,6 +2,8 @@
 # `@@ file`, then the text to find (must occur exactly once), `====`, and the replacement.
 # exp and its family use the software versions: FYL2X and F2XM1 are wrong from the
 # fourth digit on MiSTer's z486.
+# Without an FPU there is no SSE or AVX either. Said as a constant, so that code for them, which LLVM cannot translate for
+# software floats, is never made: the crates half and moxcms have such code, and Bevy needs both.
 @@ std/build.rs
         || target_os == "vexos"
 
@@ -263,3 +265,23 @@ miniz_oxide = { version = "=0.9.1", default-features = false }
 object = { version = "=0.39.1", default-features = false }
 rustc-demangle = { version = "=0.1.28", default-features = false }
 rustc-literal-escaper = { version = "=0.0.8", default-features = false }
+@@ std_detect/src/detect/macros.rs
+#[macro_export]
+#[allow_internal_unstable(stdarch_internal)]
+#[unstable(feature = "stdarch_internal", issue = "none")]
+macro_rules! detect_feature {
+====
+#[cfg(all(target_os = "dos", target_abi = "softfloat"))]
+#[macro_export]
+#[allow_internal_unstable(stdarch_internal)]
+#[unstable(feature = "stdarch_internal", issue = "none")]
+macro_rules! detect_feature {
+    ($($any:tt)*) => {
+        false
+    };
+}
+#[cfg(not(all(target_os = "dos", target_abi = "softfloat")))]
+#[macro_export]
+#[allow_internal_unstable(stdarch_internal)]
+#[unstable(feature = "stdarch_internal", issue = "none")]
+macro_rules! detect_feature {

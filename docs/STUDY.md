@@ -38,8 +38,9 @@ What it took:
 
 | Obstacle | Answer |
 |---|---|
-| std has no DOS | our overlay on std (22 edits, 13 files) |
+| std has no DOS | our overlay on std (31 edits, 13 files) |
 | Threads: DOS has none | Bevy's feature `multi_threaded` stays off; its schedules then run on the main thread, as on the web |
+| Without an FPU, `half` and `moxcms`, which Bevy's renderer types need, did not compile: LLVM cannot translate their AVX code for software floats | std's `is_x86_feature_detected!` is a constant `false` there, so that code is never made |
 | Atomics: a 386 has no `cmpxchg`, a 486 no `cmpxchg8b` | one thread, so the compiler turns them into plain instructions (`-Cpasses=lower-atomic`) |
 | `getrandom` refuses unknown systems | its official hook, in `bevy/dos-getrandom` |
 | `async-io` in `bevy_asset` waits on sockets | `bevy_asset` wants only its timer: a 40-line stand-in, `bevy/async-io` |
@@ -97,7 +98,7 @@ million gives the same for the first row within 1 % (50.36 ms of drawing, so 6.3
 | 320x200, 4 (roofs) | 0.14 | 0.42 | 9.80 | 0.05 | **10.4** |
 | 640x480, 1 | 0.13 | 0.36 | 12.93 | 0.11 | **13.5** |
 | 640x480, 3 | 0.13 | 0.31 | 13.52 | 0.11 | **14.1** |
-| 320x200, 1, **without FPU** (`i486sx-dos`) | 1.80 | 0.55 | 6.33 | 0.05 | **8.7** |
+| 320x200, 1, **without FPU** (`i386-486sx-dos`) | 1.80 | 0.55 | 6.33 | 0.05 | **8.7** |
 
 - **Bevy is cheap**: 0.14 million instructions for its schedules, input, and moving 672 entities. That is 2 % of the frame. Our real
   game has far more systems, so its share will grow; that was not measured here.
@@ -143,7 +144,7 @@ swaps to disk. The full game needs far more: its program file alone is 27 MB.
 
 ## Without an FPU: 386, 486SX, ao486
 
-- **It works today.** `i486sx-dos` and `i386-dos` use the compiler's software floats and no FPU instruction.
+- **It works today.** `i386-486sx-dos` and `i386-dos` use the compiler's software floats and no FPU instruction.
 - The self-test passes on an emulated 486 and 386 with the FPU switched off.
 - `CITY` and `BEVY1`, both with Bevy, run on the emulated 486 without FPU.
 - **Cost, counted**: Bevy and the rules of `CITY` take 1.80 million instructions a frame instead of 0.14, thirteen times as many. The
@@ -172,7 +173,7 @@ Two newer cores have an FPU. **FPGA**, pictures a second, one run each:
 | ao486 TetriumDX, 75 MHz | 7.6 | 14.4 | 8.6 | 4.9 |
 | z486, 85 MHz | 7.1 | 14.1 | 8.5 | 4.2 |
 
-Code made for a 486 is no faster there. View 1 on TetriumDX, one run each: `i586-dos` 7.59, `i486dx-dos` 7.55, `i486sx-dos` 7.45, whose floats
+Code made for a 486 is no faster there. View 1 on TetriumDX, one run each: `i586-dos` 7.59, `i486dx-dos` 7.55, `i386-486sx-dos` 7.45, whose floats
 are software. The drawing uses whole numbers only, and Bevy's part is small. The self-test passed with all three.
 
 They are 486s: no `CMPXCHG8B`, `RDTSC` or `CMOV`, and z486 has no `CPUID` either. Our `i586-dos` programs hold none of these.

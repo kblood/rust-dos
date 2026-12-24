@@ -74,8 +74,8 @@ Without std: `#![no_std]`, `#![no_main]`, and `dos_rt::no_std_program!();`. See 
 | Target | Machine | Floats |
 |---|---|---|
 | `i586-dos` | Pentium and later; so far also every 486 with FPU, because our programs hold no instruction it lacks | FPU |
-| `i486dx-dos` | 486 with FPU, code ordered for that processor | FPU |
-| `i486sx-dos` | 486 and later, ao486 | software |
+| `i386-486dx-dos` | 486 with FPU, code ordered for that processor | FPU |
+| `i386-486sx-dos` | 486 and later, ao486 | software |
 | `i386-dos` | 386 and later | software |
 
 ## What std can do on DOS

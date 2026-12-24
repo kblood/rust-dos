@@ -56,7 +56,7 @@ filling. `soft.work` counts triangles, pixels and multiplies.
 
 | Machine | How | Pixels |
 |---|---|---|
-| DOS, `rust-dos` | A path dependency in its `bevy` workspace; `cargo xtask build` for `i586-dos`, `i486sx-dos` or `i386-dos`. The 486SX and 386 lack an FPU, which the core does not miss | `soft.pixels` to mode 13h (320x200) or, through its VESA code, larger; `draw_to` for a linear frame buffer |
+| DOS, `rust-dos` | A path dependency in its `bevy` workspace; `cargo xtask build` for `i586-dos`, `i386-486sx-dos` or `i386-dos`. The 486SX and 386 lack an FPU, which the core does not miss | `soft.pixels` to mode 13h (320x200) or, through its VESA code, larger; `draw_to` for a linear frame buffer |
 | Amiga, `rust-amiga` | A path dependency; target `m68k-amigaos`, whose linker makes C of LLVM's code and gives it to GCC. `--cpu=68040` or higher. `muls.l` with a 64-bit result is missing on a real 68060 and slow there; Emu68 has it | 8 bits: `WriteChunkyPixels` or `WritePixelArray` with a CLUT; 16 bits: a locked RTG bitmap and `draw_16_to`, with `Rgb565Swapped` where the card says "PC" |
 | PC | `cargo run --profile pictures -p oc-amiga-render --example shots -- data/city.oca <folder>` | PNG |
 

@@ -104,7 +104,7 @@ A timed run writes one `name=value` a line. Times are milliseconds from the PC's
 | Quake, Doom (author's claims) | 16.5 and 50.6 fps | 11.7 and 42.4 fps |
 
 - **Our `i586-dos` programs hold none of the missing instructions** (all of them were disassembled), and they run on both.
-  `i486dx-dos` has its instructions chosen and ordered for a 486. Which one is faster is a question for this bench.
+  `i386-486dx-dos` has its instructions chosen and ordered for a 486. Which one is faster is a question for this bench.
 - z486's FPU computes `FYL2X` and `F2XM1` right to four or five digits only, so exponentials and logarithms are now software
   everywhere. It adds, multiplies and divides to about 53 of the 64 bits. SELFTEST's "float operations" may fail there for that
   reason; it is right on TetriumDX and in the emulators.
