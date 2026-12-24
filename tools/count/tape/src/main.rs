@@ -47,11 +47,11 @@ extern "C" fn count_end(pixels: *const u8) {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn _start(width: i32, height: i32) -> ! {
+extern "C" fn _start(width: i32, height: i32, coarse: i32) -> ! {
     // SAFETY: any four bytes are a number, and they are aligned.
     let (_, words, _) = unsafe { TAPE.0.align_to::<u32>() };
     let mut tape = Player::new(words);
-    let mut gl = Turn::new(Soft::new(width, height));
+    let mut gl = Turn::new(Soft::coarse(width, height, [1 + (coarse > 0) as i32, 1 + (coarse > 1) as i32]));
     let last = tape.left() - 1;
     for i in 0..=last {
         // The two before fill the lists, the palette and the cache.
@@ -64,7 +64,7 @@ extern "C" fn _start(width: i32, height: i32) -> ! {
             gl.end();
         }
         if i + 1 >= last {
-            count_end(gl.fill.pixels.as_ptr());
+            count_end(gl.fill.shown().as_ptr());
         }
     }
     // SAFETY: stops the run.

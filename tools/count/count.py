@@ -78,7 +78,7 @@ uc.hook_add(UC_HOOK_BLOCK, block)
 uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, memory)
 (x, y, z), yaw, pitch, night = VIEWS[view - 1]
 turn = lambda d: round(d / 360 * 65536) & 0xFFFF
-args = [0, size[0], size[1], int(low), int(x * 65536), int(y * 65536), int(z * 65536), turn(yaw), turn(pitch), night]
+args = [0, size[0], size[1], 2 if "coarser" in words else 1 if "coarse" in words else int(low), int(x * 65536), int(y * 65536), int(z * 65536), turn(yaw), turn(pitch), night]
 stack = symbols["__stack_top"] - 64
 uc.mem_write(stack, struct.pack("<10i", *args))
 uc.reg_write(UC_X86_REG_ESP, stack)
