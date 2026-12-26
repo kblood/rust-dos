@@ -16,6 +16,8 @@ from pathlib import Path
 
 BARE = Path(__file__).resolve().parents[1]
 RATE, TONE, CLOCK = 20000, 500, 1193182 / 65536
+# SDL may give DOSBox another rate than the one it asks for, and the file does not say which.
+HEARD = RATE, 22050, 32000, 44100, 48000
 # DOSBox's name of the card, and whether it can play from a ring for ever.
 CARDS = {"sb16": 1, "sbpro2": 1, "sb2": 1, "sb1": 0, "none": 0}
 
@@ -39,7 +41,8 @@ def play(card):
     speed = int(told["samples"]) / max(int(told["ticks"]), 1) * CLOCK
     # Its rises through the middle, one for each wave, in the time between the first and the last.
     loud = [i for i in range(1, len(heard)) if heard[i - 1] < 0 <= heard[i] and max(heard[i : i + 20], default=0) > 1000]
-    tone = (len(loud) - 1) * RATE / (loud[-1] - loud[0]) if len(loud) > 1 else 0
+    tones = [(len(loud) - 1) * rate / (loud[-1] - loud[0]) for rate in HEARD] if len(loud) > 1 else [0]
+    tone = min(tones, key=lambda t: abs(t - TONE))
     return int(told["found"]), speed, tone, len(loud)
 
 
@@ -47,7 +50,7 @@ def main():
     good = True
     with ThreadPoolExecutor() as pool:
         for (card, able), (found, speed, tone, waves) in zip(CARDS.items(), pool.map(play, CARDS)):
-            right = found == able and (not able or (abs(speed / RATE - 1) < 0.03 and abs(tone / TONE - 1) < 0.03 and waves > TONE))
+            right = found == able and (not able or (abs(speed / RATE - 1) < 0.03 and abs(tone / TONE - 1) < 0.03 and 1.8 < waves / TONE < 2.1))
             good &= right
             print(f"{'good' if right else 'FAIL'}  {card}: found {found}, {speed or 0:.0f} samples a second, {waves} waves of {tone:.0f} Hz")
     sys.exit(not good)
