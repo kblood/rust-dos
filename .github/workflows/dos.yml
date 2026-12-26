@@ -62,3 +62,4 @@ jobs:
       - run: (cd bare/cwsdpmi && sha256sum -c SHA256SUMS)
       - run: cargo test --locked --manifest-path bare/ship/Cargo.toml
       - run: python3 bare/test/card.py out
+      - run: python3 bare/test/sound.py
