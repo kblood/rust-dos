@@ -70,7 +70,7 @@ pub struct Screen {
     memory: [*mut u8; 2],
 }
 
-fn bios(eax: u32, set: impl FnOnce(&mut RealRegs)) -> RealRegs {
+pub(crate) fn bios(eax: u32, set: impl FnOnce(&mut RealRegs)) -> RealRegs {
     let mut r = RealRegs { eax, ..Default::default() };
     set(&mut r);
     // SAFETY: video BIOS calls whose buffers, if any, are the transfer buffer.
@@ -222,25 +222,12 @@ impl Screen {
 
     /// 256 colours of three bytes, 0 to 255 each.
     pub fn palette(&mut self, rgb: &[u8]) {
-        // SAFETY: the DAC's index and data registers. Every card keeps them, and starts with six bits a colour.
-        unsafe {
-            port::outb(0x3C8, 0);
-            rgb.iter().take(768).for_each(|&c| port::outb(0x3C9, c >> 2));
-        }
+        palette(rgb);
     }
 
     /// Waits for the start of the vertical retrace.
     pub fn wait_retrace(&self) {
-        // SAFETY: reads the status register. The count ends the wait on cards that never report one.
-        unsafe {
-            let mut patience = 1_000_000;
-            while port::inb(0x3DA) & 8 != 0 && patience > 0 {
-                patience -= 1;
-            }
-            while port::inb(0x3DA) & 8 == 0 && patience > 0 {
-                patience -= 1;
-            }
-        }
+        wait_retrace();
     }
 
     /// Copies a whole picture, `width * height` palette indices, to the screen.
@@ -288,6 +275,26 @@ impl Screen {
                 copy(self.memory[use_as].wrapping_add(offset), y * width + x, n);
                 x += n;
             }
+        }
+    }
+}
+
+pub(crate) fn palette(rgb: &[u8]) {
+    // SAFETY: the DAC's index and data registers. Every card keeps them, and starts with six bits a colour.
+    unsafe {
+        port::outb(0x3C8, 0);
+        rgb.iter().take(768).for_each(|&c| port::outb(0x3C9, c >> 2));
+    }
+}
+pub(crate) fn wait_retrace() {
+    // SAFETY: reads the status register. The count ends the wait on cards that never report one.
+    unsafe {
+        let mut patience = 1_000_000;
+        while port::inb(0x3DA) & 8 != 0 && patience > 0 {
+            patience -= 1;
+        }
+        while port::inb(0x3DA) & 8 == 0 && patience > 0 {
+            patience -= 1;
         }
     }
 }

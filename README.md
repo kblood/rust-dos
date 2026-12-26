@@ -43,7 +43,7 @@ cargo xtask build          # or only some targets: cargo xtask build i586
 cargo xtask test i586
 ```
 
-On Linux, `xtask test` uses the `dosbox-x` on your path. Only Windows has been tried so far.
+On Linux, `xtask test` uses the `dosbox-x` on your path. Most work is done on Windows.
 
 ## Your own program
 
@@ -89,9 +89,13 @@ Without std: `#![no_std]`, `#![no_main]`, and `dos_rt::no_std_program!();`. See 
 | Arguments, environment, exit codes | |
 | Panic messages (exit code 101), a register report after a CPU fault (134) | Panics cannot be caught; the program ends |
 
-`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks, ET4000), the keyboard, the mouse, the joystick
+`crates/dos` adds the screen (VGA mode 13h, VESA with a linear frame buffer or in banks, ET4000; Mode X with pages and scrolling for flat
+games, see `examples/modex`), the keyboard, the mouse, the joystick
 and four voices on an AdLib or Sound Blaster. `crates/retro-dos` joins them to bevy-retro, `crates/retro-glide` draws its scenes with a
 Glide 2.x card.
+
+`bare/` is for DOS games without std: Mode X and the way into 32-bit protected mode in assembler, and CWSDPMI as a file of its own, see
+[bare/README.md](bare/README.md).
 
 `game/` is a port of our own larger game that was begun and is **paused**: it compiles, and nothing here depends on it.
 
@@ -130,7 +134,7 @@ Not proved, so expect surprises:
 - **Sound**: the notes are sent to the sound hardware, but nobody has listened to them yet.
 - **Real old machines**: no real 386, 486 or Pentium has run any of it, only cores of an FPGA and emulators.
 - **Joysticks**, and mice on such a machine.
-- **Building on Linux or macOS**: only Windows has been tried.
+- **Building on macOS**: nobody has tried. On Linux the self-test and `examples/modex` were built, and pass in DOSBox-X.
 - **Drawing with a Glide 2.x card**: this part is new and little tried.
 
 This repository holds source only: no finished `.EXE` and no disk images.

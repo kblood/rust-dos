@@ -3,3 +3,4 @@
 *.png binary
 *.oca binary
 *.bin binary
+bare/cwsdpmi/* -text

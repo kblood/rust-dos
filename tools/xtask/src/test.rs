@@ -29,6 +29,8 @@ const CASES: &[Case] = &[
     case("DEVICES", "", 0, " 0 failed"),
     Case { banked: true, ..case("DEVICES", "banked", 0, " 0 failed") },
     case("DEMO3D", "frames 10", 0, "frames"),
+    case("MODEX", "check", 0, " 0 failed"),
+    case("MODEX", "frames 10", 0, "frames"),
     // The emulated machine has no such card.
     case("GLIDE1", "", 2, "No GLIDE2X.OVL"),
     case("BEVY1", "", 0, "turrets left"),

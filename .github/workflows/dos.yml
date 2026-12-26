@@ -37,8 +37,28 @@ jobs:
           cargo xtask pack .tools/target-i586-dos/i586-dos/release/selftest.elf SELFTEST.EXE
           cargo xtask run SELFTEST.EXE | tee selftest.txt
           grep -F "[exit code Some(0)," selftest.txt
+      - name: Mode X
+        run: |
+          cargo xtask cargo i586-dos --manifest-path examples/Cargo.toml -p modex
+          cargo xtask pack .tools/target-i586-dos/i586-dos/release/modex.elf MODEX.EXE
+          cargo xtask run MODEX.EXE check | tee modex.txt
+          grep -F "[exit code Some(0)," modex.txt
       # Neither the runner's home nor its work folder: on another PC they would tell a person's name.
       - name: No folder of the builder in it
         run: |
           test -s SELFTEST.EXE
           if grep -aoE 'runneradmin|[A-Za-z]:[\\/]+(a|Users)[\\/][^[:cntrl:]]{0,60}' SELFTEST.EXE | sort | uniq -c | sort -rn | head -5 | sed 's/^/::error::/' | grep .; then exit 1; fi
+
+  # Without std: the loader in assembler, the DPMI host as a file, and the test card dot by dot.
+  bare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal && rustup default 1.99.0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nasm dosbox
+      - run: (cd bare/cwsdpmi && sha256sum -c SHA256SUMS)
+      - run: cargo test --locked --manifest-path bare/ship/Cargo.toml
+      - run: python3 bare/test/card.py out

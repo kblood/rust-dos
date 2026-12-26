@@ -20,12 +20,13 @@ pub struct Program {
     pub workspace: &'static str,
 }
 #[rustfmt::skip]
-pub const PROGRAMS: [Program; 8] = [
+pub const PROGRAMS: [Program; 9] = [
     Program { package: "hello-nostd", exe: "HELLO0", workspace: "examples" },
     Program { package: "hello", exe: "HELLO", workspace: "examples" },
     Program { package: "selftest", exe: "SELFTEST", workspace: "examples" },
     Program { package: "devices", exe: "DEVICES", workspace: "examples" },
     Program { package: "demo3d", exe: "DEMO3D", workspace: "examples" },
+    Program { package: "modex", exe: "MODEX", workspace: "examples" },
     Program { package: "glide1", exe: "GLIDE1", workspace: "examples" },
     Program { package: "bevy-first", exe: "BEVY1", workspace: "bevy" },
     Program { package: "bevy-city", exe: "CITY", workspace: "bevy" },

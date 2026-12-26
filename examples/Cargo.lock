@@ -93,6 +93,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "modex"
+version = "0.1.0"
+dependencies = [
+ "dos",
+ "dos-rt",
+]
+
+[[package]]
 name = "screen"
 version = "0.1.0"
 dependencies = [

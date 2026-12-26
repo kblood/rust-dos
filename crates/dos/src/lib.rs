@@ -6,6 +6,7 @@ extern crate alloc;
 pub mod draw;
 pub mod joystick;
 pub mod keyboard;
+pub mod modex;
 pub mod mouse;
 pub mod opl;
 pub mod screen;

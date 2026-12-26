@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hello-nostd", "hello", "selftest", "diag", "screen", "demo3d", "devices", "glide1"]
+members = ["hello-nostd", "hello", "selftest", "diag", "screen", "demo3d", "devices", "glide1", "modex"]
 
 [workspace.package]
 version = "0.1.0"
